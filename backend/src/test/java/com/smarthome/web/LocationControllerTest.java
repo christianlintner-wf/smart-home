@@ -1,0 +1,33 @@
+package com.smarthome.web;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smarthome.domain.Location;
+import com.smarthome.service.LocationService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(LocationController.class)
+class LocationControllerTest {
+
+    @Autowired MockMvc mockMvc;
+    @MockBean LocationService locationService;
+
+    @Test
+    void getLocationsReturnsJsonArray() throws Exception {
+        when(locationService.listLocations()).thenReturn(List.of(new Location(1L, "Maria Enzersdorf")));
+
+        mockMvc.perform(get("/api/v1/locations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].name").value("Maria Enzersdorf"));
+    }
+}
