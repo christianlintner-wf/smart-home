@@ -4,7 +4,10 @@ import com.smarthome.domain.Device;
 import com.smarthome.domain.DeviceVendor;
 import com.smarthome.gateway.ShellyWifiCapableGateway;
 import com.smarthome.gateway.WifiConfig;
+import com.smarthome.gateway.WifiStationConfig;
 import com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto;
+import com.smarthome.gateway.shelly.dto.ShellyStationConfigDto;
+import com.smarthome.gateway.shelly.dto.ShellyWifiConfigDto;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -37,12 +40,33 @@ public class ShellyCloudGateway implements ShellyWifiCapableGateway {
 
     @Override
     public WifiConfig getWifiConfig(String vendorDeviceId) {
-        throw new UnsupportedOperationException("implemented in Task 8");
+        var dto = (ShellyWifiConfigDto) apiClient.callRpc(vendorDeviceId, "WiFi.GetConfig", null);
+        return new WifiConfig(toStationConfig(dto.sta()), toStationConfig(dto.sta1()));
     }
 
     @Override
     public void setWifiConfig(String vendorDeviceId, WifiConfig config) {
-        throw new UnsupportedOperationException("implemented in Task 8");
+        java.util.Map<String, Object> params = new java.util.HashMap<>();
+        if (config.primary() != null) {
+            params.put("sta", toRpcParams(config.primary()));
+        }
+        if (config.backup() != null) {
+            params.put("sta1", toRpcParams(config.backup()));
+        }
+        apiClient.callRpc(vendorDeviceId, "WiFi.SetConfig", params);
+    }
+
+    private static WifiStationConfig toStationConfig(ShellyStationConfigDto dto) {
+        if (dto == null) return null;
+        return new WifiStationConfig(dto.enable(), dto.ssid(), null);
+    }
+
+    private static java.util.Map<String, Object> toRpcParams(WifiStationConfig station) {
+        java.util.Map<String, Object> map = new java.util.HashMap<>();
+        map.put("enable", station.enabled());
+        map.put("ssid", station.ssid());
+        map.put("pass", station.password());
+        return map;
     }
 
     public java.util.Map<String, ShellyDeviceStatusDto> currentDeviceStatuses() {
