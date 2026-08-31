@@ -6,6 +6,8 @@ import com.smarthome.gateway.DeviceGateway;
 import com.smarthome.gateway.shelly.ShellyCloudGateway;
 import com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto;
 import com.smarthome.persistence.DeviceRepository;
+import com.smarthome.persistence.DeviceWifiAssignmentRepository;
+import com.smarthome.persistence.WifiNetworkRepository;
 import com.smarthome.persistence.ZoneRepository;
 import com.smarthome.persistence.entity.DeviceEntity;
 import com.smarthome.persistence.entity.ZoneEntity;
@@ -24,13 +26,19 @@ public class DeviceSyncService {
     private final ShellyCloudGateway shellyCloudGateway;
     private final DeviceRepository deviceRepository;
     private final ZoneRepository zoneRepository;
+    private final WifiNetworkRepository wifiNetworkRepository;
+    private final DeviceWifiAssignmentRepository assignmentRepository;
 
     public DeviceSyncService(List<DeviceGateway> gateways, ShellyCloudGateway shellyCloudGateway,
-                              DeviceRepository deviceRepository, ZoneRepository zoneRepository) {
+                              DeviceRepository deviceRepository, ZoneRepository zoneRepository,
+                              WifiNetworkRepository wifiNetworkRepository,
+                              DeviceWifiAssignmentRepository assignmentRepository) {
         this.gateways = gateways;
         this.shellyCloudGateway = shellyCloudGateway;
         this.deviceRepository = deviceRepository;
         this.zoneRepository = zoneRepository;
+        this.wifiNetworkRepository = wifiNetworkRepository;
+        this.assignmentRepository = assignmentRepository;
     }
 
     public List<SyncReport> syncAll() {
@@ -80,8 +88,29 @@ public class DeviceSyncService {
                 deviceRepository.save(existing);
                 updated++;
             }
+
+            if (gateway instanceof com.smarthome.gateway.ShellyWifiCapableGateway wifiGateway) {
+                reconcileWifiStatus(wifiGateway, device.vendorDeviceId());
+            }
         }
 
         return new SyncReport(vendor, created, updated, zonesCreated);
+    }
+
+    private void reconcileWifiStatus(com.smarthome.gateway.ShellyWifiCapableGateway wifiGateway, String vendorDeviceId) {
+        var config = wifiGateway.getWifiConfig(vendorDeviceId);
+        for (var assignment : assignmentRepository.findByVendorDeviceId(vendorDeviceId)) {
+            var slot = com.smarthome.domain.WifiSlot.valueOf(assignment.getSlot());
+            var station = slot == com.smarthome.domain.WifiSlot.PRIMARY ? config.primary() : config.backup();
+            String expectedSsid = wifiNetworkRepository.findById(assignment.getWifiNetworkId())
+                    .map(com.smarthome.persistence.entity.WifiNetworkEntity::getSsid)
+                    .orElse(null);
+            boolean inSync = station != null && java.util.Objects.equals(station.ssid(), expectedSsid);
+            assignment.setSyncStatus(inSync
+                    ? com.smarthome.domain.WifiSyncStatus.IN_SYNC.name()
+                    : com.smarthome.domain.WifiSyncStatus.MISMATCH.name());
+            assignment.setLastSyncedAt(java.time.Instant.now());
+            assignmentRepository.save(assignment);
+        }
     }
 }
