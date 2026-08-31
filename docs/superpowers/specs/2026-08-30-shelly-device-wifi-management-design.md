@@ -269,11 +269,59 @@ nur für Ort/Bereich-Zuordnung, nicht für WLAN-Zugangsdaten.
   bekannt) – stattdessen vollständiges Logging in `WifiUpdateLog`
   (Vorher/Nachher-SSID, Zeitstempel, Auslöser).
 
+## Bulk-Update-Job-Persistenz
+
+Der `jobId` aus `POST /devices/wifi/bulk-update` wird in einer eigenen Tabelle
+persistiert (nicht nur In-Memory), damit `GET
+/devices/wifi/bulk-update/{jobId}` auch nach einem Neustart des Backends
+noch den letzten bekannten Stand liefern kann:
+
+```java
+public enum BulkUpdateJobStatus { RUNNING, COMPLETED }
+
+public record BulkUpdateJob(
+    String jobId,              // UUID
+    BulkUpdateJobStatus status,
+    Instant createdAt,
+    Instant completedAt        // null solange RUNNING
+) {}
+
+public record BulkUpdateJobItem(
+    String jobId,
+    String vendorDeviceId,
+    String previousSsid,
+    String newSsid,
+    String status,             // PENDING, SUCCESS, FAILED, SKIPPED_OFFLINE
+    String errorMessage
+) {}
+```
+
+`GET /devices/wifi/bulk-update/{jobId}` baut den `BulkUpdateReport` aus
+`BulkUpdateJob` + den zugehörigen `BulkUpdateJobItem`-Zeilen zusammen. Der
+Rollout läuft über Spring `@Async`; pro Gerät wird die entsprechende
+`BulkUpdateJobItem`-Zeile aktualisiert, sobald das Ergebnis feststeht. Diese
+Zeilen sind der Job-Status-Snapshot und können später bereinigt werden;
+`WifiUpdateLog` bleibt davon unabhängig die dauerhafte Audit-Historie.
+
+## Technische Rahmenbedingungen (Scaffolding)
+
+- **Build:** Gradle (Kotlin DSL).
+- **Java:** 21 (LTS).
+- **Tests:** Testcontainers für Integrationstests gegen PostgreSQL; kein
+  docker-compose in diesem Repo nötig.
+- **Deployment:** Dockerfile für die Spring-Boot-App plus dokumentierte
+  Umgebungsvariablen (DB-Verbindung, Shelly-Cloud-Auth-Key/Server-URL) sind
+  Teil von Issue 1. Die tatsächliche Einbindung als `smarthome`/`smarthomedb`
+  Container in den bestehenden `wordpress-appartment-morgensonne`
+  podman-compose-Stack (analog zu `booking`/`bookingdb`) ist ein separates
+  Folge-Issue, da dieser Stack in einem anderen lokalen Repo liegt.
+
 ## Akzeptanzkriterien (Definition of Done)
 
 - [ ] PostgreSQL-Schema für `Location`, `Zone`, `Device` (mit
       `vendor`-Diskriminator), `WifiNetwork`, `DeviceWifiAssignment`,
-      `WifiUpdateLog` (Spring Data JPA + Migration, z.B. Flyway).
+      `WifiUpdateLog`, `BulkUpdateJob`, `BulkUpdateJobItem` (Spring Data JPA +
+      Flyway-Migration).
 - [ ] `DeviceGateway`-Interface (vendor-neutral: `vendor()`, `listDevices()`)
       und `ShellyWifiCapableGateway`-Interface (WLAN-Capability) definiert.
 - [ ] `ShellyCloudGateway`: implementiert beide Interfaces; Integration mit
