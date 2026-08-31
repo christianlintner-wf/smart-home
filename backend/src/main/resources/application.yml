@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: smart-home-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/smarthome}
+    username: ${DB_USERNAME:smarthome}
+    password: ${DB_PASSWORD:smarthome}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+shelly:
+  cloud:
+    server-uri: ${SHELLY_SERVER_URI:https://shelly-api.example.com}
+    auth-key: ${SHELLY_AUTH_KEY:}
+    devices-status-path: /device/all_status
+    rpc-path: /device/rpc
+
+smarthome:
+  sync:
+    interval-ms: ${SYNC_INTERVAL_MS:300000}
