@@ -8,6 +8,7 @@ import com.smarthome.gateway.WifiStationConfig;
 import com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto;
 import com.smarthome.gateway.shelly.dto.ShellyStationConfigDto;
 import com.smarthome.gateway.shelly.dto.ShellyWifiConfigDto;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -17,9 +18,11 @@ import java.util.List;
 public class ShellyCloudGateway implements ShellyWifiCapableGateway {
 
     private final ShellyApiClient apiClient;
+    private final ObjectMapper objectMapper;
 
-    public ShellyCloudGateway(ShellyApiClient apiClient) {
+    public ShellyCloudGateway(ShellyApiClient apiClient, ObjectMapper objectMapper) {
         this.apiClient = apiClient;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -40,7 +43,8 @@ public class ShellyCloudGateway implements ShellyWifiCapableGateway {
 
     @Override
     public WifiConfig getWifiConfig(String vendorDeviceId) {
-        var dto = (ShellyWifiConfigDto) apiClient.callRpc(vendorDeviceId, "WiFi.GetConfig", null);
+        Object rpcResult = apiClient.callRpc(vendorDeviceId, "WiFi.GetConfig", null);
+        ShellyWifiConfigDto dto = objectMapper.convertValue(rpcResult, ShellyWifiConfigDto.class);
         return new WifiConfig(toStationConfig(dto.sta()), toStationConfig(dto.sta1()));
     }
 

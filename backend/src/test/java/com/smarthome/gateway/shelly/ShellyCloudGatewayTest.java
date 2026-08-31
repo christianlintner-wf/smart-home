@@ -21,7 +21,7 @@ class ShellyCloudGatewayTest {
                 new ShellyDeviceStatusDto("shellyplus1pm-abc123", "Plug 1", "PLUS_1PM", 42L, "Wohnzimmer", true)
         ));
 
-        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient);
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, new com.fasterxml.jackson.databind.ObjectMapper());
 
         List<Device> devices = gateway.listDevices();
 

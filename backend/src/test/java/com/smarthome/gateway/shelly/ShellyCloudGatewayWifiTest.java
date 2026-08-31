@@ -21,7 +21,7 @@ class ShellyCloudGatewayWifiTest {
                         new ShellyStationConfigDto(true, "LINNET"),
                         new ShellyStationConfigDto(false, "Backup-Net")));
 
-        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient);
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, new com.fasterxml.jackson.databind.ObjectMapper());
 
         WifiConfig config = gateway.getWifiConfig("shellyplus1pm-abc123");
 
@@ -30,9 +30,31 @@ class ShellyCloudGatewayWifiTest {
     }
 
     @Test
+    void getWifiConfigHandlesRawMapFromJsonDeserialization() {
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        // Simulates what RestClient.retrieve().body(Object.class) actually returns for real JSON —
+        // a LinkedHashMap, not a typed DTO — proving the cast bug is fixed via ObjectMapper.convertValue.
+        java.util.Map<String, Object> staMap = new java.util.LinkedHashMap<>();
+        staMap.put("enable", true);
+        staMap.put("ssid", "LINNET");
+        java.util.Map<String, Object> rawResponse = new java.util.LinkedHashMap<>();
+        rawResponse.put("sta", staMap);
+        rawResponse.put("sta1", null);
+        Mockito.when(apiClient.callRpc(eq("shellyplus1pm-abc123"), eq("WiFi.GetConfig"), isNull()))
+                .thenReturn(rawResponse);
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, new com.fasterxml.jackson.databind.ObjectMapper());
+
+        WifiConfig config = gateway.getWifiConfig("shellyplus1pm-abc123");
+
+        assertThat(config.primary()).isEqualTo(new WifiStationConfig(true, "LINNET", null));
+        assertThat(config.backup()).isNull();
+    }
+
+    @Test
     void setWifiConfigSendsStaOrSta1BasedOnGivenSlotConfig() {
         ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
-        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient);
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, new com.fasterxml.jackson.databind.ObjectMapper());
 
         WifiConfig config = new WifiConfig(
                 new WifiStationConfig(true, "LINNET", "correct-pass"),
