@@ -1,0 +1,21 @@
+package com.smarthome.gateway.shelly;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties(prefix = "shelly.cloud")
+public class ShellyCloudProperties {
+
+    private String serverUri;
+    private String authKey;
+    private String devicesStatusPath = "/device/all_status";
+    private String rpcPath = "/device/rpc";
+
+    public String getServerUri() { return serverUri; }
+    public void setServerUri(String serverUri) { this.serverUri = serverUri; }
+    public String getAuthKey() { return authKey; }
+    public void setAuthKey(String authKey) { this.authKey = authKey; }
+    public String getDevicesStatusPath() { return devicesStatusPath; }
+    public void setDevicesStatusPath(String devicesStatusPath) { this.devicesStatusPath = devicesStatusPath; }
+    public String getRpcPath() { return rpcPath; }
+    public void setRpcPath(String rpcPath) { this.rpcPath = rpcPath; }
+}
