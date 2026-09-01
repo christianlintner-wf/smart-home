@@ -14,7 +14,7 @@ public class DeviceEntity {
     @Column(nullable = false)
     private String vendor;
 
-    @Column(nullable = false)
+    @Column
     private String name;
 
     @Column(name = "location_id")
