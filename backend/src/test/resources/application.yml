@@ -1,0 +1,31 @@
+spring:
+  cloud:
+    vault:
+      config:
+        enabled: false
+  datasource:
+    username: test
+    password: test
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+shelly:
+  cloud:
+    server-uri: https://shelly-api.example.com
+    auth-key: test-shelly-key
+    devices-status-path: /device/all_status
+    rpc-path: /device/rpc
+
+smarthome:
+  sync:
+    interval-ms: 300000
+  bulk-update:
+    delay-ms: 200
+
+api:
+  username: test-user
+  password: test-pass
