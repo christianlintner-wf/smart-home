@@ -47,7 +47,8 @@ class DeviceSyncServiceWifiTest extends AbstractIntegrationTest {
         when(shellyCloudGateway.vendor()).thenReturn(DeviceVendor.SHELLY);
         when(shellyCloudGateway.listDevices()).thenReturn(List.of(
                 new Device("shelly-wifi-sync-1", DeviceVendor.SHELLY, "Plug 1", null, null, "PLUS_1PM", true, Instant.now())));
-        when(shellyCloudGateway.currentDeviceStatuses()).thenReturn(Map.of());
+        when(shellyCloudGateway.currentDeviceMetadata()).thenReturn(Map.of());
+        when(shellyCloudGateway.currentRoomNames()).thenReturn(Map.of());
         when(shellyCloudGateway.getWifiConfig("shelly-wifi-sync-1")).thenReturn(new WifiConfig(
                 new WifiStationConfig(true, "SomeOtherNetwork", null), null));
 

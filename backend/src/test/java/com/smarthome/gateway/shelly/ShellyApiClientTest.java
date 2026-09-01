@@ -27,13 +27,12 @@ class ShellyApiClientTest {
                       "isok": true,
                       "data": {
                         "devices_status": {
-                          "shellyplus1pm-abc123": {
-                            "id": "shellyplus1pm-abc123",
-                            "name": "Plug 1",
-                            "type": "PLUS_1PM",
-                            "roomId": 42,
-                            "roomName": "Wohnzimmer",
-                            "online": true
+                          "7c87ce7383b4": {
+                            "code": "SNSW-001P16EU",
+                            "sys": {"mac": "7c87ce7383b4"},
+                            "wifi": {"sta_ip": "192.168.1.50", "ssid": "LINNET"},
+                            "id": "7c87ce7383b4",
+                            "cloud": {"connected": true}
                           }
                         }
                       }
@@ -46,10 +45,10 @@ class ShellyApiClientTest {
 
         ShellyApiClient client = new ShellyApiClient(restClient, properties, new ObjectMapper());
 
-        Map<String, com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto> result = client.getAllStatus();
+        Map<String, com.fasterxml.jackson.databind.JsonNode> result = client.getAllStatus();
 
-        assertThat(result).containsKey("shellyplus1pm-abc123");
-        assertThat(result.get("shellyplus1pm-abc123").roomName()).isEqualTo("Wohnzimmer");
+        assertThat(result).containsKey("7c87ce7383b4");
+        assertThat(result.get("7c87ce7383b4").path("wifi").path("ssid").asText()).isEqualTo("LINNET");
         server.verify();
     }
 

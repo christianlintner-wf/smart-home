@@ -1,8 +1,10 @@
 package com.smarthome.gateway.shelly;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarthome.domain.Device;
 import com.smarthome.domain.DeviceVendor;
-import com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto;
+import com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -13,26 +15,128 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ShellyCloudGatewayTest {
 
-    @Test
-    void listDevicesMapsShellyStatusToDomainDevices() {
-        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
-        Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of(
-                "shellyplus1pm-abc123",
-                new ShellyDeviceStatusDto("shellyplus1pm-abc123", "Plug 1", "PLUS_1PM", 42L, "Wohnzimmer", true)
-        ));
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
-        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, new com.fasterxml.jackson.databind.ObjectMapper());
+    private static JsonNode json(String raw) {
+        try {
+            return MAPPER.readTree(raw);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static final String WIFI_SWITCH = """
+            {
+              "switch:0": {"output": false, "apower": 0},
+              "code": "SNSW-001P16EU",
+              "sys": {"mac": "7c87ce7383b4", "uptime": 12345},
+              "wifi": {"sta_ip": "192.168.1.50", "ssid": "LINNET", "rssi": -57},
+              "id": "7c87ce7383b4",
+              "cloud": {"connected": true}
+            }
+            """;
+
+    private static final String BLE_SENSOR = """
+            {
+              "mac": "aabbccddeeff",
+              "bat": {"value": 93, "voltage": 5.7},
+              "tmp": {"value": 23.8, "tC": 23.8},
+              "wifi_sta": {"connected": true, "ssid": "LINNET", "ip": "192.168.1.60"},
+              "sensor": {"state": "close"},
+              "_sleeping": true
+            }
+            """;
+
+    private static final String BLU_MOTION = """
+            {
+              "motion:0": {"motion": false},
+              "_dev_info": {"id": "XB6xxxxx", "gen": "GBLE", "code": "SBMO-003Z", "online": true}
+            }
+            """;
+
+    private static final String VIRTUAL_GROUP = """
+            {
+              "id": "1705085590760",
+              "mode": "heat",
+              "type": "THERMOSTAT",
+              "family": "thermostat",
+              "thermostat": [{"_enabled": false, "base_temp": 22}]
+            }
+            """;
+
+    @Test
+    void listDevicesMapsWifiSwitchWithNameFromMetadata() {
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of("7c87ce7383b4", json(WIFI_SWITCH)));
+        Mockito.when(apiClient.getDeviceList()).thenReturn(Map.of(
+                "7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)));
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
 
         List<Device> devices = gateway.listDevices();
 
         assertThat(devices).hasSize(1);
         Device device = devices.get(0);
-        assertThat(device.vendorDeviceId()).isEqualTo("shellyplus1pm-abc123");
+        assertThat(device.vendorDeviceId()).isEqualTo("7c87ce7383b4");
         assertThat(device.vendor()).isEqualTo(DeviceVendor.SHELLY);
-        assertThat(device.deviceType()).isEqualTo("PLUS_1PM");
+        assertThat(device.name()).isEqualTo("Plug 1");
+        assertThat(device.deviceType()).isEqualTo("SNSW-001P16EU");
         assertThat(device.isOnline()).isTrue();
         assertThat(device.locationId()).isNull();
         assertThat(device.zoneId()).isNull();
         assertThat(gateway.vendor()).isEqualTo(DeviceVendor.SHELLY);
+    }
+
+    @Test
+    void listDevicesSkipsNonWifiCategories() {
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of(
+                "7c87ce7383b4", json(WIFI_SWITCH),
+                "aabbccddeeff", json(BLE_SENSOR),
+                "xb6motion1", json(BLU_MOTION),
+                "1705085590760", json(VIRTUAL_GROUP)
+        ));
+        Mockito.when(apiClient.getDeviceList()).thenReturn(Map.of());
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
+
+        List<Device> devices = gateway.listDevices();
+
+        assertThat(devices).hasSize(1);
+        assertThat(devices.get(0).vendorDeviceId()).isEqualTo("7c87ce7383b4");
+    }
+
+    @Test
+    void listDevicesLeavesNameNullWhenMetadataEndpointFails() {
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of("7c87ce7383b4", json(WIFI_SWITCH)));
+        Mockito.when(apiClient.getDeviceList()).thenThrow(new RuntimeException("404 not found"));
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
+
+        List<Device> devices = gateway.listDevices();
+
+        assertThat(devices).hasSize(1);
+        assertThat(devices.get(0).name()).isNull();
+    }
+
+    @Test
+    void currentDeviceMetadataReturnsEmptyMapWhenEndpointFails() {
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        Mockito.when(apiClient.getDeviceList()).thenThrow(new RuntimeException("boom"));
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
+
+        assertThat(gateway.currentDeviceMetadata()).isEmpty();
+    }
+
+    @Test
+    void currentRoomNamesReturnsEmptyMapWhenEndpointFails() {
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        Mockito.when(apiClient.getDeviceRooms()).thenThrow(new RuntimeException("boom"));
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
+
+        assertThat(gateway.currentRoomNames()).isEmpty();
     }
 }

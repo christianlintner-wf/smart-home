@@ -1,21 +1,32 @@
 package com.smarthome.gateway.shelly;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarthome.domain.Device;
 import com.smarthome.domain.DeviceVendor;
 import com.smarthome.gateway.ShellyWifiCapableGateway;
 import com.smarthome.gateway.WifiConfig;
 import com.smarthome.gateway.WifiStationConfig;
+import com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto;
 import com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto;
+import com.smarthome.gateway.shelly.dto.ShellyRoomDto;
 import com.smarthome.gateway.shelly.dto.ShellyStationConfigDto;
 import com.smarthome.gateway.shelly.dto.ShellyWifiConfigDto;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Component
 public class ShellyCloudGateway implements ShellyWifiCapableGateway {
+
+    private static final Logger log = LoggerFactory.getLogger(ShellyCloudGateway.class);
 
     private final ShellyApiClient apiClient;
     private final ObjectMapper objectMapper;
@@ -32,13 +43,58 @@ public class ShellyCloudGateway implements ShellyWifiCapableGateway {
 
     @Override
     public List<Device> listDevices() {
-        return apiClient.getAllStatus().values().stream()
-                .map(this::toDevice)
+        Map<String, ShellyDeviceListEntryDto> metadata = currentDeviceMetadata();
+        return apiClient.getAllStatus().entrySet().stream()
+                .filter(entry -> isWifiCapable(entry.getKey(), entry.getValue()))
+                .map(entry -> toDevice(entry.getKey(), entry.getValue(), metadata))
                 .toList();
     }
 
-    private Device toDevice(ShellyDeviceStatusDto dto) {
-        return new Device(dto.id(), DeviceVendor.SHELLY, dto.name(), null, null, dto.type(), dto.online(), Instant.now());
+    private boolean isWifiCapable(String id, JsonNode node) {
+        boolean wifiCapable = node.has("wifi");
+        if (!wifiCapable) {
+            log.debug("skipping non-WiFi device entry, id={}, keys={}", id, fieldNames(node));
+        }
+        return wifiCapable;
+    }
+
+    private static List<String> fieldNames(JsonNode node) {
+        List<String> names = new ArrayList<>();
+        node.fieldNames().forEachRemaining(names::add);
+        return names;
+    }
+
+    private Device toDevice(String id, JsonNode statusNode, Map<String, ShellyDeviceListEntryDto> metadata) {
+        ShellyDeviceStatusDto status = objectMapper.convertValue(statusNode, ShellyDeviceStatusDto.class);
+        ShellyDeviceListEntryDto entry = metadata.get(id);
+        String name = entry != null ? entry.name() : null;
+        boolean online = status.cloud() != null && status.cloud().connected();
+        return new Device(status.id(), DeviceVendor.SHELLY, name, null, null, status.code(), online, Instant.now());
+    }
+
+    /**
+     * Device metadata (name, room) from the Shelly Cloud device-list endpoint, keyed by device id.
+     * Falls back to an empty map if the endpoint is unavailable, so a sync never fails outright
+     * because of it — name/zone just stay unset for that sync run.
+     */
+    public Map<String, ShellyDeviceListEntryDto> currentDeviceMetadata() {
+        try {
+            return apiClient.getDeviceList();
+        } catch (Exception e) {
+            log.warn("Shelly device metadata endpoint unavailable, device names/rooms will be missing this sync", e);
+            return Map.of();
+        }
+    }
+
+    /** Room id -> room name, from the Shelly Cloud room-list endpoint. Same fallback as {@link #currentDeviceMetadata()}. */
+    public Map<Long, String> currentRoomNames() {
+        try {
+            return apiClient.getDeviceRooms().values().stream()
+                    .collect(Collectors.toMap(ShellyRoomDto::id, ShellyRoomDto::name));
+        } catch (Exception e) {
+            log.warn("Shelly room metadata endpoint unavailable, zone names will fall back to the room id", e);
+            return Map.of();
+        }
     }
 
     @Override
@@ -50,7 +106,7 @@ public class ShellyCloudGateway implements ShellyWifiCapableGateway {
 
     @Override
     public void setWifiConfig(String vendorDeviceId, WifiConfig config) {
-        java.util.Map<String, Object> params = new java.util.HashMap<>();
+        Map<String, Object> params = new HashMap<>();
         if (config.primary() != null) {
             params.put("sta", toRpcParams(config.primary()));
         }
@@ -65,15 +121,11 @@ public class ShellyCloudGateway implements ShellyWifiCapableGateway {
         return new WifiStationConfig(dto.enable(), dto.ssid(), null);
     }
 
-    private static java.util.Map<String, Object> toRpcParams(WifiStationConfig station) {
-        java.util.Map<String, Object> map = new java.util.HashMap<>();
+    private static Map<String, Object> toRpcParams(WifiStationConfig station) {
+        Map<String, Object> map = new HashMap<>();
         map.put("enable", station.enabled());
         map.put("ssid", station.ssid());
         map.put("pass", station.password());
         return map;
-    }
-
-    public java.util.Map<String, ShellyDeviceStatusDto> currentDeviceStatuses() {
-        return apiClient.getAllStatus();
     }
 }

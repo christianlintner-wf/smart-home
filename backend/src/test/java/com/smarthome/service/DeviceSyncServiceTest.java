@@ -5,12 +5,11 @@ import com.smarthome.domain.Device;
 import com.smarthome.domain.DeviceVendor;
 import com.smarthome.gateway.DeviceGateway;
 import com.smarthome.gateway.shelly.ShellyCloudGateway;
-import com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto;
+import com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto;
 import com.smarthome.persistence.DeviceRepository;
 import com.smarthome.persistence.ZoneRepository;
 import com.smarthome.web.dto.SyncReport;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
@@ -34,8 +33,9 @@ class DeviceSyncServiceTest extends AbstractIntegrationTest {
         when(shellyCloudGateway.vendor()).thenReturn(DeviceVendor.SHELLY);
         when(shellyCloudGateway.listDevices()).thenReturn(List.of(
                 new Device("shelly-sync-1", DeviceVendor.SHELLY, "Plug 1", null, null, "PLUS_1PM", true, Instant.now())));
-        when(shellyCloudGateway.currentDeviceStatuses()).thenReturn(Map.of(
-                "shelly-sync-1", new ShellyDeviceStatusDto("shelly-sync-1", "Plug 1", "PLUS_1PM", 4242L, "Wohnzimmer", true)));
+        when(shellyCloudGateway.currentDeviceMetadata()).thenReturn(Map.of(
+                "shelly-sync-1", new ShellyDeviceListEntryDto("shelly-sync-1", "Plug 1", 4242L, true)));
+        when(shellyCloudGateway.currentRoomNames()).thenReturn(Map.of(4242L, "Wohnzimmer"));
 
         SyncReport report = deviceSyncService.sync(DeviceVendor.SHELLY);
 
@@ -43,6 +43,7 @@ class DeviceSyncServiceTest extends AbstractIntegrationTest {
         assertThat(report.zonesCreated()).isEqualTo(1);
         assertThat(deviceRepository.findById("shelly-sync-1")).isPresent();
         assertThat(zoneRepository.findByExternalRoomId("4242")).isPresent();
+        assertThat(zoneRepository.findByExternalRoomId("4242").get().getName()).isEqualTo("Wohnzimmer");
         assertThat(zoneRepository.findByExternalRoomId("4242").get().getLocationId()).isNull();
     }
 
@@ -51,8 +52,9 @@ class DeviceSyncServiceTest extends AbstractIntegrationTest {
         when(shellyCloudGateway.vendor()).thenReturn(DeviceVendor.SHELLY);
         when(shellyCloudGateway.listDevices()).thenReturn(List.of(
                 new Device("shelly-sync-2", DeviceVendor.SHELLY, "Renamed In Cloud", null, null, "PLUS_1PM", true, Instant.now())));
-        when(shellyCloudGateway.currentDeviceStatuses()).thenReturn(Map.of(
-                "shelly-sync-2", new ShellyDeviceStatusDto("shelly-sync-2", "Renamed In Cloud", "PLUS_1PM", null, null, true)));
+        when(shellyCloudGateway.currentDeviceMetadata()).thenReturn(Map.of(
+                "shelly-sync-2", new ShellyDeviceListEntryDto("shelly-sync-2", "Renamed In Cloud", null, true)));
+        when(shellyCloudGateway.currentRoomNames()).thenReturn(Map.of());
 
         deviceSyncService.sync(DeviceVendor.SHELLY);
         SyncReport secondReport = deviceSyncService.sync(DeviceVendor.SHELLY);
@@ -60,5 +62,38 @@ class DeviceSyncServiceTest extends AbstractIntegrationTest {
         assertThat(secondReport.devicesCreated()).isZero();
         assertThat(secondReport.devicesUpdated()).isEqualTo(1);
         assertThat(deviceRepository.findById("shelly-sync-2").get().getName()).isEqualTo("Renamed In Cloud");
+    }
+
+    @Test
+    void syncCreatesDeviceWithNullNameWhenMetadataUnavailable() {
+        when(shellyCloudGateway.vendor()).thenReturn(DeviceVendor.SHELLY);
+        when(shellyCloudGateway.listDevices()).thenReturn(List.of(
+                new Device("shelly-sync-4", DeviceVendor.SHELLY, null, null, null, "PLUS_1PM", true, Instant.now())));
+        when(shellyCloudGateway.currentDeviceMetadata()).thenReturn(Map.of());
+        when(shellyCloudGateway.currentRoomNames()).thenReturn(Map.of());
+
+        SyncReport report = deviceSyncService.sync(DeviceVendor.SHELLY);
+
+        assertThat(report.devicesCreated()).isEqualTo(1);
+        assertThat(deviceRepository.findById("shelly-sync-4").get().getName()).isNull();
+    }
+
+    @Test
+    void syncKeepsPreviousNameWhenMetadataMissingOnLaterSync() {
+        when(shellyCloudGateway.vendor()).thenReturn(DeviceVendor.SHELLY);
+        when(shellyCloudGateway.listDevices()).thenReturn(List.of(
+                new Device("shelly-sync-3", DeviceVendor.SHELLY, "Known Name", null, null, "PLUS_1PM", true, Instant.now())));
+        when(shellyCloudGateway.currentDeviceMetadata()).thenReturn(Map.of(
+                "shelly-sync-3", new ShellyDeviceListEntryDto("shelly-sync-3", "Known Name", null, true)));
+        when(shellyCloudGateway.currentRoomNames()).thenReturn(Map.of());
+        deviceSyncService.sync(DeviceVendor.SHELLY);
+
+        when(shellyCloudGateway.listDevices()).thenReturn(List.of(
+                new Device("shelly-sync-3", DeviceVendor.SHELLY, null, null, null, "PLUS_1PM", true, Instant.now())));
+        when(shellyCloudGateway.currentDeviceMetadata()).thenReturn(Map.of());
+
+        deviceSyncService.sync(DeviceVendor.SHELLY);
+
+        assertThat(deviceRepository.findById("shelly-sync-3").get().getName()).isEqualTo("Known Name");
     }
 }

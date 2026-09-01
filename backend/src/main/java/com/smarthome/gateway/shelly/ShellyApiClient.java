@@ -3,7 +3,6 @@ package com.smarthome.gateway.shelly;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarthome.gateway.shelly.dto.ShellyAllStatusResponse;
-import com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -23,7 +22,7 @@ public class ShellyApiClient {
         this.objectMapper = objectMapper;
     }
 
-    public Map<String, ShellyDeviceStatusDto> getAllStatus() {
+    public Map<String, com.fasterxml.jackson.databind.JsonNode> getAllStatus() {
         ShellyAllStatusResponse response = restClient.post()
                 .uri(properties.getDevicesStatusPath())
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)

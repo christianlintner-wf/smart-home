@@ -4,7 +4,7 @@ import com.smarthome.domain.Device;
 import com.smarthome.domain.DeviceVendor;
 import com.smarthome.gateway.DeviceGateway;
 import com.smarthome.gateway.shelly.ShellyCloudGateway;
-import com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto;
+import com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto;
 import com.smarthome.persistence.DeviceRepository;
 import com.smarthome.persistence.DeviceWifiAssignmentRepository;
 import com.smarthome.persistence.WifiNetworkRepository;
@@ -51,9 +51,10 @@ public class DeviceSyncService {
                 .findFirst()
                 .orElseThrow(() -> new NoSuchElementException("No gateway registered for vendor " + vendor));
 
-        Map<String, ShellyDeviceStatusDto> statuses = vendor == DeviceVendor.SHELLY
-                ? shellyCloudGateway.currentDeviceStatuses()
-                : Map.of();
+        Map<String, ShellyDeviceListEntryDto> metadata = vendor == DeviceVendor.SHELLY
+                ? shellyCloudGateway.currentDeviceMetadata() : Map.of();
+        Map<Long, String> roomNames = vendor == DeviceVendor.SHELLY
+                ? shellyCloudGateway.currentRoomNames() : Map.of();
 
         int created = 0;
         int updated = 0;
@@ -62,15 +63,16 @@ public class DeviceSyncService {
         for (Device device : gateway.listDevices()) {
             Long zoneId = null;
             Long locationId = null;
-            ShellyDeviceStatusDto status = statuses.get(device.vendorDeviceId());
-            if (status != null && status.roomId() != null) {
-                String externalRoomId = String.valueOf(status.roomId());
+            ShellyDeviceListEntryDto entry = metadata.get(device.vendorDeviceId());
+            if (entry != null && entry.roomId() != null) {
+                String externalRoomId = String.valueOf(entry.roomId());
+                String roomName = roomNames.getOrDefault(entry.roomId(), externalRoomId);
                 ZoneEntity zone = zoneRepository.findByExternalRoomId(externalRoomId).orElse(null);
                 if (zone == null) {
-                    zone = zoneRepository.save(new ZoneEntity(null, externalRoomId, status.roomName()));
+                    zone = zoneRepository.save(new ZoneEntity(null, externalRoomId, roomName));
                     zonesCreated++;
-                } else if (!zone.getName().equals(status.roomName())) {
-                    zone.setName(status.roomName());
+                } else if (!zone.getName().equals(roomName)) {
+                    zone.setName(roomName);
                     zoneRepository.save(zone);
                 }
                 zoneId = zone.getId();
@@ -83,7 +85,11 @@ public class DeviceSyncService {
                         locationId, zoneId, device.deviceType(), device.isOnline(), Instant.now()));
                 created++;
             } else {
-                existing.setName(device.name());
+                // A transient metadata-endpoint failure means device.name() is null for this sync
+                // run — don't clobber a previously known-good name with null.
+                if (device.name() != null) {
+                    existing.setName(device.name());
+                }
                 existing.setZoneId(zoneId);
                 existing.setLocationId(locationId);
                 existing.setOnline(device.isOnline());
