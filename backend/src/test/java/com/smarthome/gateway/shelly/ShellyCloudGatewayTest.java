@@ -88,6 +88,59 @@ class ShellyCloudGatewayTest {
     }
 
     @Test
+    void listDevicesUsesStatusMapKeyAsVendorDeviceIdEvenWhenBodyIdDiverges() {
+        // The JSON body's own "id" field deliberately differs from (and is missing/inconsistent with)
+        // the devices_status map key. The map key is the authoritative identifier used to look up
+        // metadata and must be what ends up as Device.vendorDeviceId(), not the body's "id".
+        String wifiSwitchWithDivergentBodyId = """
+                {
+                  "switch:0": {"output": false, "apower": 0},
+                  "code": "SNSW-001P16EU",
+                  "sys": {"mac": "7c87ce7383b4", "uptime": 12345},
+                  "wifi": {"sta_ip": "192.168.1.50", "ssid": "LINNET", "rssi": -57},
+                  "id": "some-other-divergent-id",
+                  "cloud": {"connected": true}
+                }
+                """;
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of("7c87ce7383b4", json(wifiSwitchWithDivergentBodyId)));
+        Mockito.when(apiClient.getDeviceList()).thenReturn(Map.of(
+                "7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)));
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
+
+        List<Device> devices = gateway.listDevices();
+
+        assertThat(devices).hasSize(1);
+        Device device = devices.get(0);
+        assertThat(device.vendorDeviceId()).isEqualTo("7c87ce7383b4");
+        assertThat(device.name()).isEqualTo("Plug 1");
+    }
+
+    @Test
+    void listDevicesUsesStatusMapKeyAsVendorDeviceIdWhenBodyIdIsMissing() {
+        String wifiSwitchWithoutBodyId = """
+                {
+                  "switch:0": {"output": false, "apower": 0},
+                  "code": "SNSW-001P16EU",
+                  "sys": {"mac": "7c87ce7383b4", "uptime": 12345},
+                  "wifi": {"sta_ip": "192.168.1.50", "ssid": "LINNET", "rssi": -57},
+                  "cloud": {"connected": true}
+                }
+                """;
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of("7c87ce7383b4", json(wifiSwitchWithoutBodyId)));
+        Mockito.when(apiClient.getDeviceList()).thenReturn(Map.of());
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
+
+        List<Device> devices = gateway.listDevices();
+
+        assertThat(devices).hasSize(1);
+        assertThat(devices.get(0).vendorDeviceId()).isEqualTo("7c87ce7383b4");
+    }
+
+    @Test
     void listDevicesSkipsNonWifiCategories() {
         ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
         Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of(

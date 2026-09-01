@@ -69,7 +69,7 @@ public class ShellyCloudGateway implements ShellyWifiCapableGateway {
         ShellyDeviceListEntryDto entry = metadata.get(id);
         String name = entry != null ? entry.name() : null;
         boolean online = status.cloud() != null && status.cloud().connected();
-        return new Device(status.id(), DeviceVendor.SHELLY, name, null, null, status.code(), online, Instant.now());
+        return new Device(id, DeviceVendor.SHELLY, name, null, null, status.code(), online, Instant.now());
     }
 
     /**
