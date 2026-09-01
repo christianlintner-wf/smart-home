@@ -8,8 +8,7 @@ spring:
       uri: ${VAULT_URI}
       authentication: TOKEN
       token: ${VAULT_TOKEN}
-      ssl:
-        verify: ${VAULT_VERIFY_SSL:true}
+      fail-fast: true
       kv:
         enabled: true
         backend: secret

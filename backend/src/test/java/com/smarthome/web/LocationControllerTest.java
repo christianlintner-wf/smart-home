@@ -40,4 +40,10 @@ class LocationControllerTest {
         mockMvc.perform(get("/api/v1/locations"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void getLocationsWithWrongCredentialsReturnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/v1/locations").with(httpBasic("test-user", "wrong-pass")))
+                .andExpect(status().isUnauthorized());
+    }
 }

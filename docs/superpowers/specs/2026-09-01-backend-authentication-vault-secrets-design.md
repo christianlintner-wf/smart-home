@@ -88,8 +88,8 @@ Cloud Vault automatisch erkannt):
 
 | Key | Ersetzt |
 |---|---|
-| `db.password` | bisheriger `DB_PASSWORD`-Default |
-| `shelly.auth-key` | bisheriger `SHELLY_AUTH_KEY`-Default |
+| `spring.datasource.password` | bisheriger `DB_PASSWORD`-Default |
+| `shelly.cloud.auth-key` | bisheriger `SHELLY_AUTH_KEY`-Default |
 | `api.username` | neu |
 | `api.password` | neu |
 

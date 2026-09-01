@@ -16,7 +16,6 @@ Docker: `docker build -t smarthome-backend .`
 | `SYNC_INTERVAL_MS` | Device/zone/WLAN sync interval in milliseconds | `300000` (5 min) |
 | `VAULT_URI` | Address of the Vault instance | none — must be set |
 | `VAULT_TOKEN` | Vault token used for authentication | none — must be set |
-| `VAULT_VERIFY_SSL` | Whether to verify Vault's TLS certificate | `true` |
 
 ## Secrets in Vault
 
@@ -31,6 +30,10 @@ fails to start if any are missing:
 | `api.username` | HTTP Basic Auth username for `/api/v1/**` |
 | `api.password` | HTTP Basic Auth password for `/api/v1/**` |
 
+This backend serves plain HTTP and HTTP Basic Auth credentials are only
+base64-encoded, not encrypted, so a TLS-terminating reverse proxy is required
+for any deployment reachable outside a fully trusted LAN.
+
 ## Deployment (follow-up, out of scope for this issue)
 
 This app is intended to run as a `smarthome` container alongside a `smarthomedb`
@@ -38,3 +41,9 @@ Postgres container in the existing `wordpress-appartment-morgensonne`
 podman-compose stack (analogous to the `booking`/`bookingdb` pair already
 running there). That wiring — the compose service definitions, network,
 volumes, and secrets — happens in that stack's own repo, not here.
+
+This version introduces a breaking change: existing unauthenticated clients
+will need Basic Auth credentials, and the Vault keys
+(`spring.datasource.password`, `shelly.cloud.auth-key`, `api.username`,
+`api.password`) must exist under `secret/smarthome` before deploying this
+version, or the app will fail to start.

@@ -1,11 +1,15 @@
 package com.smarthome.gateway.shelly;
 
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 @ConfigurationProperties(prefix = "shelly.cloud")
+@Validated
 public class ShellyCloudProperties {
 
     private String serverUri;
+    @NotBlank
     private String authKey;
     private String devicesStatusPath = "/device/all_status";
     private String rpcPath = "/device/rpc";

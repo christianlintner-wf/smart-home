@@ -1,8 +1,7 @@
 spring:
   cloud:
     vault:
-      config:
-        enabled: false
+      enabled: false
   datasource:
     username: test
     password: test
