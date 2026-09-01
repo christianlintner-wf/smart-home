@@ -12,10 +12,24 @@ Docker: `docker build -t smarthome-backend .`
 |---|---|---|
 | `DB_URL` | JDBC URL of the PostgreSQL database | `jdbc:postgresql://localhost:5432/smarthome` |
 | `DB_USERNAME` | Database user | `smarthome` |
-| `DB_PASSWORD` | Database password | `smarthome` |
 | `SHELLY_SERVER_URI` | Shelly Cloud API base URL for the account's data center | none — must be set |
-| `SHELLY_AUTH_KEY` | Shelly Cloud API auth key | none — must be set |
 | `SYNC_INTERVAL_MS` | Device/zone/WLAN sync interval in milliseconds | `300000` (5 min) |
+| `VAULT_URI` | Address of the Vault instance | none — must be set |
+| `VAULT_TOKEN` | Vault token used for authentication | none — must be set |
+| `VAULT_VERIFY_SSL` | Whether to verify Vault's TLS certificate | `true` |
+
+## Secrets in Vault
+
+The following secrets are read from Vault's `secret/smarthome` KV path at
+startup and are **not** configurable via environment variable. The app
+fails to start if any are missing:
+
+| Vault key | Used for |
+|---|---|
+| `spring.datasource.password` | PostgreSQL password |
+| `shelly.cloud.auth-key` | Shelly Cloud API auth key |
+| `api.username` | HTTP Basic Auth username for `/api/v1/**` |
+| `api.password` | HTTP Basic Auth password for `/api/v1/**` |
 
 ## Deployment (follow-up, out of scope for this issue)
 
