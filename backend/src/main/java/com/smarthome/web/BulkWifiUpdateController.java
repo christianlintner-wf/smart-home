@@ -3,6 +3,7 @@ package com.smarthome.web;
 import com.smarthome.service.BulkWifiUpdateService;
 import com.smarthome.web.dto.BulkUpdateReport;
 import com.smarthome.web.dto.BulkWifiUpdateRequest;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -16,8 +17,8 @@ public class BulkWifiUpdateController {
     }
 
     @PostMapping("/devices/wifi/bulk-update")
-    public BulkUpdateReport bulkUpdateWifi(@RequestBody BulkWifiUpdateRequest request) {
-        String jobId = bulkWifiUpdateService.startBulkUpdate(request, "api-user");
+    public BulkUpdateReport bulkUpdateWifi(@RequestBody BulkWifiUpdateRequest request, Authentication authentication) {
+        String jobId = bulkWifiUpdateService.startBulkUpdate(request, authentication.getName());
         return bulkWifiUpdateService.getReport(jobId);
     }
 

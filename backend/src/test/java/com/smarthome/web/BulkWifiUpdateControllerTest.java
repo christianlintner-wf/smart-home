@@ -17,6 +17,8 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -52,5 +54,21 @@ class BulkWifiUpdateControllerTest {
         mockMvc.perform(get("/api/v1/devices/wifi/bulk-update/job-123").with(httpBasic("test-user", "test-pass")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
+    }
+
+    @Test
+    void postUsesAuthenticatedUserAsTriggeredBy() throws Exception {
+        when(bulkWifiUpdateService.startBulkUpdate(any(), anyString())).thenReturn("job-123");
+        when(bulkWifiUpdateService.getReport("job-123")).thenReturn(new BulkUpdateReport("job-123", "RUNNING", List.of()));
+
+        mockMvc.perform(post("/api/v1/devices/wifi/bulk-update")
+                        .with(httpBasic("test-user", "test-pass"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"vendorDeviceIds":["shelly-1"],"slot":"PRIMARY","wifiNetworkId":1}
+                            """))
+                .andExpect(status().isOk());
+
+        verify(bulkWifiUpdateService).startBulkUpdate(any(), eq("test-user"));
     }
 }
