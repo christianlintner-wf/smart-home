@@ -22,3 +22,5 @@ shelly:
 smarthome:
   sync:
     interval-ms: ${SYNC_INTERVAL_MS:300000}
+  bulk-update:
+    delay-ms: ${BULK_UPDATE_DELAY_MS:200}

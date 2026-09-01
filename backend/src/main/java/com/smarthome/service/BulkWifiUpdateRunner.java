@@ -6,6 +6,7 @@ import com.smarthome.gateway.WifiStationConfig;
 import com.smarthome.gateway.shelly.ShellyCloudGateway;
 import com.smarthome.persistence.*;
 import com.smarthome.persistence.entity.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -31,25 +32,33 @@ public class BulkWifiUpdateRunner {
     private final WifiUpdateLogRepository wifiUpdateLogRepository;
     private final BulkUpdateJobRepository jobRepository;
     private final BulkUpdateJobItemRepository jobItemRepository;
+    private final long delayMillis;
 
     public BulkWifiUpdateRunner(WifiNetworkRepository wifiNetworkRepository,
                                  DeviceWifiAssignmentRepository assignmentRepository,
                                  ShellyCloudGateway shellyCloudGateway,
                                  WifiUpdateLogRepository wifiUpdateLogRepository,
                                  BulkUpdateJobRepository jobRepository,
-                                 BulkUpdateJobItemRepository jobItemRepository) {
+                                 BulkUpdateJobItemRepository jobItemRepository,
+                                 @Value("${smarthome.bulk-update.delay-ms:200}") long delayMillis) {
         this.wifiNetworkRepository = wifiNetworkRepository;
         this.assignmentRepository = assignmentRepository;
         this.shellyCloudGateway = shellyCloudGateway;
         this.wifiUpdateLogRepository = wifiUpdateLogRepository;
         this.jobRepository = jobRepository;
         this.jobItemRepository = jobItemRepository;
+        this.delayMillis = delayMillis;
     }
 
     @Async
     public void runRollout(String jobId, List<DeviceEntity> devices, WifiSlot slot, Long wifiNetworkId, String newSsid, String triggeredBy) {
         for (DeviceEntity device : devices) {
             processDevice(jobId, device, slot, wifiNetworkId, newSsid, triggeredBy);
+            try {
+                Thread.sleep(delayMillis);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
         BulkUpdateJobEntity job = jobRepository.findById(jobId).orElseThrow();
         job.setStatus("COMPLETED");

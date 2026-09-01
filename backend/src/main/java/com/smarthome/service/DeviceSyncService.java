@@ -61,6 +61,7 @@ public class DeviceSyncService {
 
         for (Device device : gateway.listDevices()) {
             Long zoneId = null;
+            Long locationId = null;
             ShellyDeviceStatusDto status = statuses.get(device.vendorDeviceId());
             if (status != null && status.roomId() != null) {
                 String externalRoomId = String.valueOf(status.roomId());
@@ -73,16 +74,18 @@ public class DeviceSyncService {
                     zoneRepository.save(zone);
                 }
                 zoneId = zone.getId();
+                locationId = zone.getLocationId();
             }
 
             DeviceEntity existing = deviceRepository.findById(device.vendorDeviceId()).orElse(null);
             if (existing == null) {
                 deviceRepository.save(new DeviceEntity(device.vendorDeviceId(), vendor.name(), device.name(),
-                        null, zoneId, device.deviceType(), device.isOnline(), Instant.now()));
+                        locationId, zoneId, device.deviceType(), device.isOnline(), Instant.now()));
                 created++;
             } else {
                 existing.setName(device.name());
                 existing.setZoneId(zoneId);
+                existing.setLocationId(locationId);
                 existing.setOnline(device.isOnline());
                 existing.setLastSyncedAt(Instant.now());
                 deviceRepository.save(existing);
@@ -98,8 +101,24 @@ public class DeviceSyncService {
     }
 
     private void reconcileWifiStatus(com.smarthome.gateway.ShellyWifiCapableGateway wifiGateway, String vendorDeviceId) {
-        var config = wifiGateway.getWifiConfig(vendorDeviceId);
-        for (var assignment : assignmentRepository.findByVendorDeviceId(vendorDeviceId)) {
+        var assignments = assignmentRepository.findByVendorDeviceId(vendorDeviceId);
+        if (assignments.isEmpty()) {
+            return;
+        }
+
+        com.smarthome.gateway.WifiConfig config;
+        try {
+            config = wifiGateway.getWifiConfig(vendorDeviceId);
+        } catch (Exception e) {
+            for (var assignment : assignments) {
+                assignment.setSyncStatus(com.smarthome.domain.WifiSyncStatus.FAILED.name());
+                assignment.setLastSyncedAt(java.time.Instant.now());
+                assignmentRepository.save(assignment);
+            }
+            return;
+        }
+
+        for (var assignment : assignments) {
             var slot = com.smarthome.domain.WifiSlot.valueOf(assignment.getSlot());
             var station = slot == com.smarthome.domain.WifiSlot.PRIMARY ? config.primary() : config.backup();
             String expectedSsid = wifiNetworkRepository.findById(assignment.getWifiNetworkId())

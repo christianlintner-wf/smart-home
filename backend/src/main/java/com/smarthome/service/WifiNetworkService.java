@@ -1,6 +1,7 @@
 package com.smarthome.service;
 
 import com.smarthome.domain.WifiNetwork;
+import com.smarthome.persistence.LocationRepository;
 import com.smarthome.persistence.WifiNetworkRepository;
 import com.smarthome.persistence.entity.WifiNetworkEntity;
 import com.smarthome.web.dto.WifiNetworkRequest;
@@ -13,9 +14,11 @@ import java.util.NoSuchElementException;
 public class WifiNetworkService {
 
     private final WifiNetworkRepository wifiNetworkRepository;
+    private final LocationRepository locationRepository;
 
-    public WifiNetworkService(WifiNetworkRepository wifiNetworkRepository) {
+    public WifiNetworkService(WifiNetworkRepository wifiNetworkRepository, LocationRepository locationRepository) {
         this.wifiNetworkRepository = wifiNetworkRepository;
+        this.locationRepository = locationRepository;
     }
 
     public List<WifiNetwork> list(Long locationId) {
@@ -23,6 +26,8 @@ public class WifiNetworkService {
     }
 
     public WifiNetwork create(Long locationId, WifiNetworkRequest request) {
+        locationRepository.findById(locationId)
+                .orElseThrow(() -> new NoSuchElementException("Location " + locationId + " not found"));
         WifiNetworkEntity saved = wifiNetworkRepository.save(
                 new WifiNetworkEntity(locationId, request.ssid(), request.password(), request.isDefault()));
         return toDomain(saved);

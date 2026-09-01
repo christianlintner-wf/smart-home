@@ -31,13 +31,21 @@ public class BulkWifiUpdateService {
     }
 
     public String startBulkUpdate(BulkWifiUpdateRequest request, String triggeredBy) {
+        if (request.slot() == null) {
+            throw new IllegalArgumentException("slot must not be null");
+        }
+        boolean hasVendorDeviceIds = request.vendorDeviceIds() != null && !request.vendorDeviceIds().isEmpty();
+        if (!hasVendorDeviceIds && request.locationId() == null && request.zoneId() == null) {
+            throw new IllegalArgumentException("at least one of vendorDeviceIds, locationId, or zoneId must be provided");
+        }
+        String expectedSsid = wifiNetworkRepository.findById(request.wifiNetworkId())
+                .map(WifiNetworkEntity::getSsid)
+                .orElseThrow(() -> new NoSuchElementException("WifiNetwork " + request.wifiNetworkId() + " not found"));
+
         String jobId = UUID.randomUUID().toString();
         jobRepository.save(new BulkUpdateJobEntity(jobId, "RUNNING", Instant.now(), null));
 
         List<DeviceEntity> targetDevices = resolveTargetDevices(request);
-        String expectedSsid = wifiNetworkRepository.findById(request.wifiNetworkId())
-                .map(WifiNetworkEntity::getSsid)
-                .orElseThrow(() -> new NoSuchElementException("WifiNetwork " + request.wifiNetworkId() + " not found"));
 
         for (DeviceEntity device : targetDevices) {
             jobItemRepository.save(new BulkUpdateJobItemEntity(jobId, device.getVendorDeviceId(), null, expectedSsid, "PENDING", null));
