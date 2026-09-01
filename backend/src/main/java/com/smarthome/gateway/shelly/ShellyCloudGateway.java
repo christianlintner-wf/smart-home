@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Component
@@ -46,8 +47,23 @@ public class ShellyCloudGateway implements ShellyWifiCapableGateway {
         Map<String, ShellyDeviceListEntryDto> metadata = currentDeviceMetadata();
         return apiClient.getAllStatus().entrySet().stream()
                 .filter(entry -> isWifiCapable(entry.getKey(), entry.getValue()))
-                .map(entry -> toDevice(entry.getKey(), entry.getValue(), metadata))
+                .map(entry -> toDeviceOrSkip(entry.getKey(), entry.getValue(), metadata))
+                .flatMap(Optional::stream)
                 .toList();
+    }
+
+    /**
+     * Converts a WiFi-capable status entry to a {@link Device}, or empty if the entry's shape
+     * doesn't match what we expect (e.g. an unexpected device generation, or a malformed "wifi"
+     * sub-object). A single malformed entry must never abort the whole sync.
+     */
+    private Optional<Device> toDeviceOrSkip(String id, JsonNode statusNode, Map<String, ShellyDeviceListEntryDto> metadata) {
+        try {
+            return Optional.of(toDevice(id, statusNode, metadata));
+        } catch (Exception e) {
+            log.warn("skipping malformed WiFi-capable device entry, id={}", id, e);
+            return Optional.empty();
+        }
     }
 
     private boolean isWifiCapable(String id, JsonNode node) {

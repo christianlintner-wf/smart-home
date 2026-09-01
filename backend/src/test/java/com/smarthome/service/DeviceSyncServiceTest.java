@@ -96,4 +96,24 @@ class DeviceSyncServiceTest extends AbstractIntegrationTest {
 
         assertThat(deviceRepository.findById("shelly-sync-3").get().getName()).isEqualTo("Known Name");
     }
+
+    @Test
+    void syncKeepsPreviousZoneNameWhenRoomEndpointFailsOnLaterSync() {
+        when(shellyCloudGateway.vendor()).thenReturn(DeviceVendor.SHELLY);
+        when(shellyCloudGateway.listDevices()).thenReturn(List.of(
+                new Device("shelly-sync-5", DeviceVendor.SHELLY, "Plug 1", null, null, "PLUS_1PM", true, Instant.now())));
+        when(shellyCloudGateway.currentDeviceMetadata()).thenReturn(Map.of(
+                "shelly-sync-5", new ShellyDeviceListEntryDto("shelly-sync-5", "Plug 1", 4242L, true)));
+        when(shellyCloudGateway.currentRoomNames()).thenReturn(Map.of(4242L, "Wohnzimmer"));
+        deviceSyncService.sync(DeviceVendor.SHELLY);
+        assertThat(zoneRepository.findByExternalRoomId("4242").get().getName()).isEqualTo("Wohnzimmer");
+
+        // Simulate a transient failure of the room-list endpoint: it now returns an empty map
+        // (the resilient fallback), not null. The zone name must not be clobbered with "4242".
+        when(shellyCloudGateway.currentRoomNames()).thenReturn(Map.of());
+
+        deviceSyncService.sync(DeviceVendor.SHELLY);
+
+        assertThat(zoneRepository.findByExternalRoomId("4242").get().getName()).isEqualTo("Wohnzimmer");
+    }
 }

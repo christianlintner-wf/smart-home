@@ -66,13 +66,18 @@ public class DeviceSyncService {
             ShellyDeviceListEntryDto entry = metadata.get(device.vendorDeviceId());
             if (entry != null && entry.roomId() != null) {
                 String externalRoomId = String.valueOf(entry.roomId());
-                String roomName = roomNames.getOrDefault(entry.roomId(), externalRoomId);
+                // A transient room-list-endpoint failure means roomNames is empty for this sync
+                // run — don't clobber a previously known-good zone name with the id-string
+                // fallback. That fallback is only appropriate when creating a brand-new zone,
+                // which needs some non-null name to satisfy the NOT NULL constraint.
+                String resolvedRoomName = roomNames.get(entry.roomId());
                 ZoneEntity zone = zoneRepository.findByExternalRoomId(externalRoomId).orElse(null);
                 if (zone == null) {
-                    zone = zoneRepository.save(new ZoneEntity(null, externalRoomId, roomName));
+                    zone = zoneRepository.save(new ZoneEntity(null, externalRoomId,
+                            resolvedRoomName != null ? resolvedRoomName : externalRoomId));
                     zonesCreated++;
-                } else if (!zone.getName().equals(roomName)) {
-                    zone.setName(roomName);
+                } else if (resolvedRoomName != null && !zone.getName().equals(resolvedRoomName)) {
+                    zone.setName(resolvedRoomName);
                     zoneRepository.save(zone);
                 }
                 zoneId = zone.getId();

@@ -184,6 +184,36 @@ class ShellyCloudGatewayTest {
     }
 
     @Test
+    void listDevicesSkipsMalformedWifiCapableEntryButKeepsOthers() {
+        // This entry has a "wifi" key (so it passes the WiFi-capability filter) but with a
+        // malformed sub-shape that will fail DTO conversion in toDevice.
+        String malformedWifiEntry = """
+                {
+                  "switch:0": {"output": false, "apower": 0},
+                  "code": "SNSW-001P16EU",
+                  "sys": {"mac": "deadbeef0000", "uptime": 12345},
+                  "wifi": "not-an-object",
+                  "id": "deadbeef0000",
+                  "cloud": {"connected": true}
+                }
+                """;
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of(
+                "7c87ce7383b4", json(WIFI_SWITCH),
+                "deadbeef0000", json(malformedWifiEntry)
+        ));
+        Mockito.when(apiClient.getDeviceList()).thenReturn(Map.of(
+                "7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)));
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
+
+        List<Device> devices = gateway.listDevices();
+
+        assertThat(devices).hasSize(1);
+        assertThat(devices.get(0).vendorDeviceId()).isEqualTo("7c87ce7383b4");
+    }
+
+    @Test
     void currentRoomNamesReturnsEmptyMapWhenEndpointFails() {
         ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
         Mockito.when(apiClient.getDeviceRooms()).thenThrow(new RuntimeException("boom"));
