@@ -65,4 +65,37 @@ class BulkWifiUpdateServiceTest extends AbstractIntegrationTest {
         verify(shellyCloudGateway).setWifiConfig(eq("shelly-online"), any());
         verify(shellyCloudGateway, never()).setWifiConfig(eq("shelly-offline"), any());
     }
+
+    @Test
+    void startBulkUpdateReturnsPromptlyWithoutWaitingForRolloutToComplete() throws InterruptedException {
+        when(shellyCloudGateway.vendor()).thenReturn(DeviceVendor.SHELLY);
+        LocationEntity location = locationRepository.save(new LocationEntity("Maria Enzersdorf"));
+        WifiNetworkEntity network = wifiNetworkRepository.save(new WifiNetworkEntity(location.getId(), "LINNET", "correct-pass", true));
+        deviceRepository.save(new DeviceEntity("shelly-slow", "SHELLY", "Plug 1", location.getId(), null, "PLUS_1PM", true, Instant.now()));
+
+        long rolloutDelayMillis = 2000;
+        when(shellyCloudGateway.getWifiConfig("shelly-slow")).thenAnswer(invocation -> {
+            Thread.sleep(rolloutDelayMillis);
+            return new WifiConfig(new WifiStationConfig(true, "OldSsid", null), null);
+        });
+
+        long start = System.nanoTime();
+        String jobId = bulkWifiUpdateService.startBulkUpdate(
+                new BulkWifiUpdateRequest(List.of("shelly-slow"), null, null, WifiSlot.PRIMARY, network.getId()),
+                "christian.lintner@icloud.com");
+        long elapsedMillis = Duration.ofNanos(System.nanoTime() - start).toMillis();
+
+        assertThat(elapsedMillis)
+                .as("startBulkUpdate must return immediately instead of blocking on the async rollout")
+                .isLessThan(500);
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            BulkUpdateReport report = bulkWifiUpdateService.getReport(jobId);
+            assertThat(report.status()).isEqualTo("COMPLETED");
+        });
+
+        BulkUpdateReport report = bulkWifiUpdateService.getReport(jobId);
+        var item = report.items().stream().filter(i -> i.deviceId().equals("shelly-slow")).findFirst().orElseThrow();
+        assertThat(item.status()).isEqualTo("SUCCESS");
+    }
 }
