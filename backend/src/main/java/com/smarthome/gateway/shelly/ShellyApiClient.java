@@ -1,5 +1,7 @@
 package com.smarthome.gateway.shelly;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarthome.gateway.shelly.dto.ShellyAllStatusResponse;
 import com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto;
 import org.springframework.http.MediaType;
@@ -13,10 +15,12 @@ public class ShellyApiClient {
 
     private final RestClient restClient;
     private final ShellyCloudProperties properties;
+    private final ObjectMapper objectMapper;
 
-    public ShellyApiClient(RestClient restClient, ShellyCloudProperties properties) {
+    public ShellyApiClient(RestClient restClient, ShellyCloudProperties properties, ObjectMapper objectMapper) {
         this.restClient = restClient;
         this.properties = properties;
+        this.objectMapper = objectMapper;
     }
 
     public Map<String, ShellyDeviceStatusDto> getAllStatus() {
@@ -34,13 +38,27 @@ public class ShellyApiClient {
     }
 
     public Object callRpc(String vendorDeviceId, String method, Object params) {
+        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+        body.add("id", vendorDeviceId);
+        body.add("auth_key", properties.getAuthKey());
+        body.add("method", method);
+        if (params != null) {
+            body.add("params", writeParams(params));
+        }
+
         return restClient.post()
                 .uri(properties.getRpcPath())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(new RpcRequest(vendorDeviceId, properties.getAuthKey(), method, params))
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(body)
                 .retrieve()
                 .body(Object.class);
     }
 
-    private record RpcRequest(String id, String authKey, String method, Object params) {}
+    private String writeParams(Object params) {
+        try {
+            return objectMapper.writeValueAsString(params);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Could not serialize RPC params", e);
+        }
+    }
 }

@@ -8,6 +8,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 public class ShellyCloudProperties {
 
+    @NotBlank
     private String serverUri;
     @NotBlank
     private String authKey;

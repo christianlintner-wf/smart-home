@@ -1,5 +1,6 @@
 package com.smarthome.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarthome.gateway.shelly.ShellyApiClient;
 import com.smarthome.gateway.shelly.ShellyCloudProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -17,7 +18,7 @@ public class RestClientConfig {
     }
 
     @Bean
-    public ShellyApiClient shellyApiClient(RestClient shellyRestClient, ShellyCloudProperties properties) {
-        return new ShellyApiClient(shellyRestClient, properties);
+    public ShellyApiClient shellyApiClient(RestClient shellyRestClient, ShellyCloudProperties properties, ObjectMapper objectMapper) {
+        return new ShellyApiClient(shellyRestClient, properties, objectMapper);
     }
 }

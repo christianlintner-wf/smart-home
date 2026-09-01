@@ -43,6 +43,24 @@ dependencyManagement {
     }
 }
 
-tasks.withType<Test> {
-    useJUnitPlatform()
+tasks.named<Test>("test") {
+    useJUnitPlatform {
+        excludeTags("live")
+    }
+}
+
+tasks.register<Test>("liveVerification") {
+    group = "verification"
+    description = "Runs read-only tests against the real Shelly Cloud API using Vault-sourced credentials. " +
+            "Requires VAULT_URI/VAULT_TOKEN in the environment. Never performs mutating calls (no WiFi.SetConfig)."
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        includeTags("live")
+    }
+    outputs.upToDateWhen { false }
+    testLogging {
+        showStandardStreams = true
+        events("passed", "skipped", "failed")
+    }
 }

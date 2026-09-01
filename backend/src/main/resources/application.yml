@@ -25,7 +25,7 @@ spring:
 
 shelly:
   cloud:
-    server-uri: ${SHELLY_SERVER_URI:https://shelly-api.example.com}
+    server-uri: ${SHELLY_SERVER_URI:}
     devices-status-path: /device/all_status
     rpc-path: /device/rpc
 
