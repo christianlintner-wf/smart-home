@@ -91,46 +91,99 @@ Shelly-Kategorien brechen den Sync nicht.
 ## Name + Zonen-Zuordnung über separaten Metadaten-Endpoint
 
 Die Shelly Cloud API bietet neben `device/all_status` (Live-Status) einen
-separaten Endpunkt für die Geräteliste inkl. Name und Raum-Zuordnung. Der
-exakte Pfad und das exakte Response-Format sind aus dem bestehenden Code nicht
-bekannt — bisher live verifiziert sind nur `device/all_status` (Auth-Format)
-und `device/rpc` (Auth-Format, Methodenname offen, Issue #5). Analog zu diesem
-etablierten Muster wird der Metadaten-Endpoint **vor der finalen Verdrahtung
-live gegen den echten Account verifiziert**:
+separaten Endpunkt für die Geräteliste inkl. Name und Raum-Zuordnung.
 
-- Neue konfigurierbare Property `shelly.cloud.device-list-path`
-  (Default-Annahme, z.B. `/interface/device/list` — wird durch den Live-Test
-  bestätigt oder korrigiert).
-- Neuer DTO `ShellyDeviceListEntryDto(String id, String name, RoomDto room)`
-  mit `RoomDto(String id, String name)`.
-- `ShellyApiClient.getDeviceList()` ruft den Endpunkt ab und liefert
-  `Map<String, ShellyDeviceListEntryDto>` (keyed by `id`).
+**Browser-Verifikation (2026-09-01):** Statt den Pfad zu raten, wurde die
+Shelly-Web-App (`control.shelly.cloud`) gegen den echten Account im Browser
+inspiziert (Chrome-DevTools-Automation: `performance.getEntriesByType('resource')`
+für die aufgerufenen URLs, `localStorage`-Cache der App für die tatsächliche
+Response-Shape, da ein Live-Reconnect-Race das Abfangen des rohen HTTP-Bodies
+nicht zuverlässig zuließ). Ergebnis:
+
+- Endpunkt: **`v2/devices/get`** auf demselben Server wie `device/all_status`/
+  `device/rpc` (`shelly-{unit}-{region}.shelly.cloud`), z.B.
+  `https://shelly-54-eu.shelly.cloud/v2/devices/get`. Zusätzlich existiert
+  `interface/device/get_all_lists`, vermutlich die Quelle für Raum-/Gruppen-
+  Stammdaten (Room-Namen ändern sich seltener als Geräte-Status, daher
+  plausibel als separater, seltener aufgerufener Endpunkt).
+- Device-Shape (aus `localStorage['devices']`, MAC/IP/SSID redigiert):
+  ```json
+  {
+    "id": "7c87ce7383b4",
+    "type": "SNSW-001P16EU",
+    "category": "relay",
+    "gen": 2,
+    "name": "Internet",
+    "room_id": 1,
+    "cloud_online": true,
+    "modified": 1788159410,
+    "ip": "192.168.x.x",
+    "ssid": "LINNET"
+  }
+  ```
+  `name` und `room_id` liegen **flach am Gerät** — kein verschachteltes
+  `room`-Objekt wie ursprünglich angenommen. `id` ist dieselbe MAC-basierte
+  ID wie in `device/all_status` (`sys.mac`) bzw. das Top-Level-`id`-Feld dort
+  — Join zwischen Status- und Metadaten-Map funktioniert also wie geplant
+  über `id`.
+- Room-Shape (aus `localStorage['rooms']`):
+  ```json
+  {"1": {"id": 1, "name": "BKK", "position": 1, "floor": 1, "modified": 1676383834}}
+  ```
+
+**Offene Frage, noch live zu verifizieren (Backend-Test, nicht mehr per
+Browser prüfbar):** Die Web-App authentifiziert sich über eine
+Browser-Session (Cookie/Login), unser Backend dagegen ausschließlich über den
+Form-encoded `auth_key` (wie bei `device/all_status`/`device/rpc`). Ob
+`v2/devices/get` denselben `auth_key`-Mechanismus akzeptiert oder eine andere
+Auth-Methode verlangt, ist damit **nicht** geklärt und bleibt der zentrale
+offene Punkt für den Live-Test unten.
+
+Design (unverändert in der Grundstruktur, jetzt mit konkreten Feldnamen):
+
+- Neue konfigurierbare Property `shelly.cloud.device-list-path`, Default
+  `/v2/devices/get` (bestätigt, s.o.).
+- Neuer DTO `ShellyDeviceListEntryDto(String id, String name, Long roomId,
+  boolean cloudOnline)` — flach, kein verschachteltes `RoomDto` nötig
+  (`@JsonProperty("room_id")` / `@JsonProperty("cloud_online")`).
+- `ShellyApiClient.getDeviceList()` ruft den Endpunkt ab (mit `auth_key`,
+  analog zu `getAllStatus()`) und liefert `Map<String, ShellyDeviceListEntryDto>`
+  (keyed by `id`). Falls der Live-Test zeigt, dass `auth_key` hier nicht
+  funktioniert, muss dieser Punkt vor der Implementierung erneut entschieden
+  werden (z.B. anderes Auth-Schema, oder Name/Room bleiben vorerst unbefüllt).
+- Für die Room-Namen wird zusätzlich `interface/device/get_all_lists`
+  (Property `shelly.cloud.device-lists-path`) live geprüft; liefert dieser
+  Endpunkt keine brauchbare Room-Map, wird ersatzweise `room_id` roh als Zonen-
+  Referenz ohne Namen verwendet, bis eine bessere Quelle gefunden ist.
 - `ShellyCloudGateway.listDevices()` joint beide Antworten über `id`:
   Status-Map (bereits gefiltert auf WiFi-Geräte) liefert Typ/Online/MAC,
   Metadaten-Map liefert Name/Room.
 
-**Resilienz:** Schlägt der Metadaten-Call fehl (falscher Pfad, 404,
-Netzwerkfehler), bricht das **nicht** den gesamten Sync ab — betroffene
-Geräte werden mit `name = null` und ohne Zonen-Zuordnung angelegt/aktualisiert,
-ein WARN-Log wird geschrieben. Die WLAN-Rotation (das eigentliche Ziel aus
-Issue #1) bleibt damit unabhängig vom Status dieses noch unverifizierten
-Endpunkts funktionsfähig.
+**Resilienz:** Schlägt einer der Metadaten-Calls fehl (falscher Pfad, 404,
+Netzwerkfehler, Auth-Fehler), bricht das **nicht** den gesamten Sync ab —
+betroffene Geräte werden mit `name = null` und ohne Zonen-Zuordnung
+angelegt/aktualisiert, ein WARN-Log wird geschrieben. Die WLAN-Rotation (das
+eigentliche Ziel aus Issue #1) bleibt damit unabhängig vom Status dieser noch
+nicht vollständig verifizierten Endpunkte funktionsfähig.
 
 Ein neuer Live-Test (`@Tag("live")`, analog zu
-`ShellyLiveApiVerificationTest`) probiert den Endpunkt gegen den echten
-Account; Pfad und DTO-Felder werden dort ggf. korrigiert, sobald das reale
-Format bekannt ist.
+`ShellyLiveApiVerificationTest`) ruft `v2/devices/get` (und
+`interface/device/get_all_lists`) mit dem echten `auth_key` aus Vault auf und
+dokumentiert im Testkommentar, ob/wie die Auth dort funktioniert — das ist der
+Punkt, an dem DTO-Felder ggf. final korrigiert werden.
 
 ## Zonen-Sync
 
 `DeviceSyncService.sync()` liest Room-Info künftig ausschließlich aus der
 Metadaten-Map (nicht mehr aus `ShellyDeviceStatusDto`, das `roomId`/`roomName`
-komplett verliert). Bisher lief die Zonen-Zuordnung im Live-Betrieb
-vermutlich bereits komplett leer, da `device/all_status` auch für
-WiFi-Switches/Plugs kein Room-Feld liefert — nach diesem Fix bleibt das
-Verhalten so lange unverändert (leer), bis der Metadaten-Endpoint live
-verifiziert ist, funktioniert danach aber korrekt über eine tatsächlich
-existierende Datenquelle statt über ein nie befülltes Feld.
+komplett verliert): `room_id` vom Gerät wird gegen die per
+`get_all_lists` geladene Room-Map aufgelöst. Bisher lief die Zonen-Zuordnung
+im Live-Betrieb vermutlich bereits komplett leer, da `device/all_status` auch
+für WiFi-Switches/Plugs kein Room-Feld liefert — nach diesem Fix bleibt das
+Verhalten so lange unverändert (leer), bis die Metadaten-Endpunkte live
+verifiziert (insbesondere: akzeptieren sie `auth_key`?) sind, funktioniert
+danach aber korrekt über eine tatsächlich existierende Datenquelle statt über
+ein nie befülltes Feld.
 
 ## Referenz: Gen2 WiFi-Component (Geräte-RPC)
 
@@ -155,8 +208,10 @@ bestehende `sta`/`sta1`-Mapping korrekt ist.
 - Bestehende Tests (`ShellyCloudGatewayTest`, `ShellyCloudGatewayWifiTest`,
   `DeviceSyncServiceTest`, `DeviceSyncServiceWifiTest`) werden an die neue
   DTO-Struktur angepasst.
-- Neuer `@Tag("live")`-Test für den Metadaten-Endpoint, analog zu
-  `ShellyLiveApiVerificationTest` — nicht Teil des Standard-`test`-Tasks.
+- Neuer `@Tag("live")`-Test für `v2/devices/get` und
+  `interface/device/get_all_lists`, analog zu `ShellyLiveApiVerificationTest`
+  — nicht Teil des Standard-`test`-Tasks. Prüft insbesondere, ob `auth_key`
+  dort akzeptiert wird (offene Frage, s.o.).
 
 ## Akzeptanzkriterien (Definition of Done)
 
@@ -169,15 +224,23 @@ bestehende `sta`/`sta1`-Mapping korrekt ist.
       `wifi`-Objekt, alle anderen werden übersprungen und gedebuggt statt
       einen Fehler zu werfen.
 - [ ] Neuer Metadaten-Endpoint-Client (`ShellyApiClient.getDeviceList()`,
-      konfigurierbarer `shelly.cloud.device-list-path`) liefert Name +
-      Room pro Gerät; `ShellyCloudGateway.listDevices()` joint Status- und
-      Metadaten-Map über `id`.
-- [ ] Fehler beim Metadaten-Call brechen den Sync nicht ab (Fallback:
+      Default-Pfad `/v2/devices/get`, konfigurierbar über
+      `shelly.cloud.device-list-path`) liefert `id`/`name`/`room_id`/
+      `cloud_online` pro Gerät (browser-verifizierte Shape, s.o.);
+      `ShellyCloudGateway.listDevices()` joint Status- und Metadaten-Map über
+      `id`.
+- [ ] Room-Namen werden über `interface/device/get_all_lists` (konfigurierbar
+      über `shelly.cloud.device-lists-path`) aufgelöst, falls der Live-Test
+      das bestätigt — sonst Fallback laut Live-Test-Ergebnis dokumentiert.
+- [ ] Fehler bei einem der beiden Metadaten-Calls (inkl. Auth-Fehler, falls
+      `auth_key` dort nicht funktioniert) brechen den Sync nicht ab (Fallback:
       `name = null`, keine Zone, WARN-Log).
 - [ ] `DeviceSyncService` liest Room-Info aus der Metadaten-Map statt aus
       `ShellyDeviceStatusDto`.
-- [ ] Neuer `@Tag("live")`-Test verifiziert den Metadaten-Endpoint gegen den
-      echten Account (Pfad/Felder ggf. korrigiert nach realem Ergebnis).
+- [ ] Neuer `@Tag("live")`-Test verifiziert `v2/devices/get` und
+      `interface/device/get_all_lists` gegen den echten Account — insbesondere,
+      ob `auth_key` dort akzeptiert wird (offene Frage, s.o.); Pfade/Felder
+      ggf. korrigiert nach realem Ergebnis.
 - [ ] Bestehende Unit-/Integrationstests an die neue DTO-Struktur angepasst,
       neue Tests für Filterung (4 Kategorien) und Join-Fehlerfall.
 
