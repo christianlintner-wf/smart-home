@@ -42,6 +42,7 @@ public class BulkUpdateJobItemEntity {
     public String getJobId() { return jobId; }
     public String getVendorDeviceId() { return vendorDeviceId; }
     public String getPreviousSsid() { return previousSsid; }
+    public void setPreviousSsid(String previousSsid) { this.previousSsid = previousSsid; }
     public String getNewSsid() { return newSsid; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
