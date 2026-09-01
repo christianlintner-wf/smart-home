@@ -82,4 +82,75 @@ class ShellyApiClientTest {
         assertThat(result).isNotNull();
         server.verify();
     }
+
+    @Test
+    void getDeviceListParsesMetadataMap() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://shelly-api.example.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        RestClient restClient = builder.build();
+
+        server.expect(requestTo("https://shelly-api.example.com/v2/devices/get"))
+                .andExpect(method(org.springframework.http.HttpMethod.POST))
+                .andRespond(withSuccess("""
+                    {
+                      "isok": true,
+                      "data": {
+                        "devices": {
+                          "7c87ce7383b4": {
+                            "id": "7c87ce7383b4",
+                            "name": "Internet",
+                            "room_id": 1,
+                            "cloud_online": true
+                          }
+                        }
+                      }
+                    }
+                    """, MediaType.APPLICATION_JSON));
+
+        ShellyCloudProperties properties = new ShellyCloudProperties();
+        properties.setServerUri("https://shelly-api.example.com");
+        properties.setAuthKey("test-key");
+
+        ShellyApiClient client = new ShellyApiClient(restClient, properties, new ObjectMapper());
+
+        Map<String, com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto> result = client.getDeviceList();
+
+        assertThat(result).containsKey("7c87ce7383b4");
+        assertThat(result.get("7c87ce7383b4").name()).isEqualTo("Internet");
+        assertThat(result.get("7c87ce7383b4").roomId()).isEqualTo(1L);
+        assertThat(result.get("7c87ce7383b4").cloudOnline()).isTrue();
+        server.verify();
+    }
+
+    @Test
+    void getDeviceRoomsParsesRoomMap() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://shelly-api.example.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        RestClient restClient = builder.build();
+
+        server.expect(requestTo("https://shelly-api.example.com/interface/device/get_all_lists"))
+                .andExpect(method(org.springframework.http.HttpMethod.POST))
+                .andRespond(withSuccess("""
+                    {
+                      "isok": true,
+                      "data": {
+                        "rooms": {
+                          "1": {"id": 1, "name": "BKK"}
+                        }
+                      }
+                    }
+                    """, MediaType.APPLICATION_JSON));
+
+        ShellyCloudProperties properties = new ShellyCloudProperties();
+        properties.setServerUri("https://shelly-api.example.com");
+        properties.setAuthKey("test-key");
+
+        ShellyApiClient client = new ShellyApiClient(restClient, properties, new ObjectMapper());
+
+        Map<String, com.smarthome.gateway.shelly.dto.ShellyRoomDto> result = client.getDeviceRooms();
+
+        assertThat(result.get("1").id()).isEqualTo(1L);
+        assertThat(result.get("1").name()).isEqualTo("BKK");
+        server.verify();
+    }
 }

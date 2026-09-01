@@ -24,13 +24,10 @@ public class ShellyApiClient {
     }
 
     public Map<String, ShellyDeviceStatusDto> getAllStatus() {
-        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
-        body.add("auth_key", properties.getAuthKey());
-
         ShellyAllStatusResponse response = restClient.post()
                 .uri(properties.getDevicesStatusPath())
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(body)
+                .body(authKeyBody())
                 .retrieve()
                 .body(ShellyAllStatusResponse.class);
 
@@ -52,6 +49,34 @@ public class ShellyApiClient {
                 .body(body)
                 .retrieve()
                 .body(Object.class);
+    }
+
+    public Map<String, com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto> getDeviceList() {
+        com.smarthome.gateway.shelly.dto.ShellyDeviceListResponse response = restClient.post()
+                .uri(properties.getDeviceListPath())
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(authKeyBody())
+                .retrieve()
+                .body(com.smarthome.gateway.shelly.dto.ShellyDeviceListResponse.class);
+
+        return response.data().devices();
+    }
+
+    public Map<String, com.smarthome.gateway.shelly.dto.ShellyRoomDto> getDeviceRooms() {
+        com.smarthome.gateway.shelly.dto.ShellyRoomListResponse response = restClient.post()
+                .uri(properties.getDeviceListsPath())
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(authKeyBody())
+                .retrieve()
+                .body(com.smarthome.gateway.shelly.dto.ShellyRoomListResponse.class);
+
+        return response.data().rooms();
+    }
+
+    private MultiValueMap<String, String> authKeyBody() {
+        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+        body.add("auth_key", properties.getAuthKey());
+        return body;
     }
 
     private String writeParams(Object params) {
