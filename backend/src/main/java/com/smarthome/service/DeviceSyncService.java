@@ -51,16 +51,19 @@ public class DeviceSyncService {
                 .findFirst()
                 .orElseThrow(() -> new NoSuchElementException("No gateway registered for vendor " + vendor));
 
-        Map<String, ShellyDeviceListEntryDto> metadata = vendor == DeviceVendor.SHELLY
-                ? shellyCloudGateway.currentDeviceMetadata() : Map.of();
-        Map<Long, String> roomNames = vendor == DeviceVendor.SHELLY
-                ? shellyCloudGateway.currentRoomNames() : Map.of();
+        ShellyCloudGateway.ShellyListing listing = vendor == DeviceVendor.SHELLY
+                ? shellyCloudGateway.fetchListing() : ShellyCloudGateway.ShellyListing.empty();
+        Map<String, ShellyDeviceListEntryDto> metadata = listing.devices();
+        Map<Long, String> roomNames = listing.roomNames();
 
         int created = 0;
         int updated = 0;
         int zonesCreated = 0;
 
-        for (Device device : gateway.listDevices()) {
+        List<Device> devicesToSync = vendor == DeviceVendor.SHELLY
+                ? shellyCloudGateway.listDevices(listing) : gateway.listDevices();
+
+        for (Device device : devicesToSync) {
             Long zoneId = null;
             Long locationId = null;
             ShellyDeviceListEntryDto entry = metadata.get(device.vendorDeviceId());

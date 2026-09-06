@@ -8,6 +8,7 @@ import com.smarthome.gateway.ShellyWifiCapableGateway;
 import com.smarthome.gateway.WifiConfig;
 import com.smarthome.gateway.WifiStationConfig;
 import com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto;
+import com.smarthome.gateway.shelly.dto.ShellyDeviceListResponse;
 import com.smarthome.gateway.shelly.dto.ShellyDeviceStatusDto;
 import com.smarthome.gateway.shelly.dto.ShellyRoomDto;
 import com.smarthome.gateway.shelly.dto.ShellyStationConfigDto;
@@ -42,12 +43,23 @@ public class ShellyCloudGateway implements ShellyWifiCapableGateway {
         return DeviceVendor.SHELLY;
     }
 
+    /** Device metadata and room names fetched together in a single Shelly Cloud API call. */
+    public record ShellyListing(Map<String, ShellyDeviceListEntryDto> devices, Map<Long, String> roomNames) {
+        public static ShellyListing empty() {
+            return new ShellyListing(Map.of(), Map.of());
+        }
+    }
+
     @Override
     public List<Device> listDevices() {
-        Map<String, ShellyDeviceListEntryDto> metadata = currentDeviceMetadata();
+        return listDevices(fetchListing());
+    }
+
+    /** Same as {@link #listDevices()}, but reuses a listing already fetched this sync cycle. */
+    public List<Device> listDevices(ShellyListing listing) {
         return apiClient.getAllStatus().entrySet().stream()
                 .filter(entry -> isWifiCapable(entry.getKey(), entry.getValue()))
-                .map(entry -> toDeviceOrSkip(entry.getKey(), entry.getValue(), metadata))
+                .map(entry -> toDeviceOrSkip(entry.getKey(), entry.getValue(), listing.devices()))
                 .flatMap(Optional::stream)
                 .toList();
     }
@@ -89,27 +101,20 @@ public class ShellyCloudGateway implements ShellyWifiCapableGateway {
     }
 
     /**
-     * Device metadata (name, room) from the Shelly Cloud device-list endpoint, keyed by device id.
-     * Falls back to an empty map if the endpoint is unavailable, so a sync never fails outright
-     * because of it — name/zone just stay unset for that sync run.
+     * Fetches device metadata (name, room) and room names together in a single call to the
+     * Shelly Cloud device-list endpoint. Falls back to an empty listing if the endpoint is
+     * unavailable, so a sync never fails outright because of it — names/zones just stay
+     * unset for that sync run.
      */
-    public Map<String, ShellyDeviceListEntryDto> currentDeviceMetadata() {
+    public ShellyListing fetchListing() {
         try {
-            return apiClient.getDeviceList();
-        } catch (Exception e) {
-            log.warn("Shelly device metadata endpoint unavailable, device names/rooms will be missing this sync", e);
-            return Map.of();
-        }
-    }
-
-    /** Room id -> room name, from the Shelly Cloud room-list endpoint. Same fallback as {@link #currentDeviceMetadata()}. */
-    public Map<Long, String> currentRoomNames() {
-        try {
-            return apiClient.getDeviceRooms().values().stream()
+            ShellyDeviceListResponse.Data data = apiClient.getDeviceListing();
+            Map<Long, String> roomNames = data.rooms().values().stream()
                     .collect(Collectors.toMap(ShellyRoomDto::id, ShellyRoomDto::name));
+            return new ShellyListing(data.devices(), roomNames);
         } catch (Exception e) {
-            log.warn("Shelly room metadata endpoint unavailable, zone names will fall back to the room id", e);
-            return Map.of();
+            log.warn("Shelly device-list endpoint unavailable, device names/rooms and zone names will be missing this sync", e);
+            return ShellyListing.empty();
         }
     }
 
