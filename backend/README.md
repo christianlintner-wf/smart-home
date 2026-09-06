@@ -34,6 +34,13 @@ This backend serves plain HTTP and HTTP Basic Auth credentials are only
 base64-encoded, not encrypted, so a TLS-terminating reverse proxy is required
 for any deployment reachable outside a fully trusted LAN.
 
+## Local development (`dev` profile)
+
+`application-dev.yml` hardcodes `api.username`/`api.password` as
+`devuser`/`devpassword`, overriding the Vault-sourced values when running
+with `--spring.profiles.active=dev`. This is only for local testing against
+`/api/v1/**` and must never be used outside a developer's machine.
+
 ## Deployment (follow-up, out of scope for this issue)
 
 This app is intended to run as a `smarthome` container alongside a `smarthomedb`

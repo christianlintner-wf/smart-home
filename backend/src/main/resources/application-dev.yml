@@ -3,3 +3,7 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5434/smarthome}
     username: ${DB_USERNAME:smarthome}
     password: ${DB_PASSWORD:smarthome_secret}
+
+api:
+  username: devuser
+  password: devpassword
