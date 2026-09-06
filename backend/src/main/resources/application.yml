@@ -9,10 +9,12 @@ spring:
       authentication: TOKEN
       token: ${VAULT_TOKEN}
       fail-fast: true
+      application-name: smarthome
       kv:
         enabled: true
         backend: secret
         default-context: smarthome
+        profiles: []
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/smarthome}
     username: ${DB_USERNAME:smarthome}
