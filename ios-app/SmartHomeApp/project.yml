@@ -1,0 +1,22 @@
+name: SmartHomeApp
+options:
+  bundleIdPrefix: com.smarthome
+packages:
+  SmartHomeKit:
+    path: ../SmartHomeKit
+targets:
+  SmartHomeApp:
+    type: application
+    platform: [iOS, macOS]
+    deploymentTarget:
+      iOS: "17.0"
+      macOS: "14.0"
+    sources:
+      - SmartHomeApp
+    dependencies:
+      - package: SmartHomeKit
+    info:
+      path: Generated-Info.plist
+      properties:
+        UILaunchScreen: {}
+        CFBundleDisplayName: Smart Home
