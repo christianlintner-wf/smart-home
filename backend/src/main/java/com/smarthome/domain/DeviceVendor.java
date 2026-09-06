@@ -1,3 +1,3 @@
 package com.smarthome.domain;
 
-public enum DeviceVendor { SHELLY }
+public enum DeviceVendor { SHELLY, GOE }

@@ -41,6 +41,46 @@ for any deployment reachable outside a fully trusted LAN.
 with `--spring.profiles.active=dev`. This is only for local testing against
 `/api/v1/**` and must never be used outside a developer's machine.
 
+## go-e wallbox configuration (Vault)
+
+Unlike Shelly (one account-wide Cloud API key), each go-e wallbox has its
+own API token and is addressed by its serial number — there is no
+"list all my chargers" endpoint. The full charger list (serial, token,
+name, location) is stored as flat, indexed keys in the same
+`secret/smarthome` Vault KV path used for `shelly.cloud.auth-key`, and
+binds directly to `goe.cloud.chargers` (a `List` of charger entries) via
+Spring's ordinary relaxed/indexed-list property binding:
+
+```
+goe.cloud.chargers[0].serial      = 123456
+goe.cloud.chargers[0].token       = <go-e API token for this wallbox>
+goe.cloud.chargers[0].name        = Wallbox Pachergasse
+goe.cloud.chargers[0].location-id = 1
+goe.cloud.chargers[1].serial      = 654321
+goe.cloud.chargers[1].token       = <go-e API token for this wallbox>
+goe.cloud.chargers[1].name        = Wallbox Bad Kleinkirchheim
+goe.cloud.chargers[1].location-id = 2
+```
+
+The go-e API token is displayed in the go-e app under Internet / Advanced
+Settings on the wallbox itself. `location-id` must reference an existing
+row in the `location` table (see `GET /api/v1/locations`). Indices must
+be contiguous starting at `[0]` — Spring's property binder stops at the
+first missing index and fails application startup
+(`UnboundConfigurationPropertiesException`) if a later index is
+configured without an earlier one. If a deployment has only one go-e
+wallbox (0 or 1 wallbox per location, per the design spec), configure it
+as `goe.cloud.chargers[0].*` regardless of which location it belongs to
+— don't reserve an index per location. If no go-e wallbox exists at all
+for a deployment, omit `goe.cloud.chargers` entirely; the sync then
+reports zero go-e devices, which does not fail.
+
+**Known limitation:** an unreachable go-e charger (offline, bad token) is
+skipped for that sync cycle rather than marked offline, so a wallbox's
+`is_online` flag can remain stale (`true`) after it actually goes
+offline, until it successfully responds again. Treat `is_online` for a
+go-e device as "last known reachable", not a live status.
+
 ## Deployment (follow-up, out of scope for this issue)
 
 This app is intended to run as a `smarthome` container alongside a `smarthomedb`

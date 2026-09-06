@@ -12,15 +12,20 @@ import com.smarthome.persistence.ZoneRepository;
 import com.smarthome.persistence.entity.DeviceEntity;
 import com.smarthome.persistence.entity.ZoneEntity;
 import com.smarthome.web.dto.SyncReport;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
 @Service
 public class DeviceSyncService {
+
+    private static final Logger log = LoggerFactory.getLogger(DeviceSyncService.class);
 
     private final List<DeviceGateway> gateways;
     private final ShellyCloudGateway shellyCloudGateway;
@@ -42,7 +47,15 @@ public class DeviceSyncService {
     }
 
     public List<SyncReport> syncAll() {
-        return gateways.stream().map(gateway -> sync(gateway.vendor())).toList();
+        List<SyncReport> reports = new ArrayList<>();
+        for (DeviceGateway gateway : gateways) {
+            try {
+                reports.add(sync(gateway.vendor()));
+            } catch (Exception e) {
+                log.warn("skipping sync for vendor={} due to error, other vendors still sync", gateway.vendor(), e);
+            }
+        }
+        return reports;
     }
 
     public SyncReport sync(DeviceVendor vendor) {
@@ -64,8 +77,11 @@ public class DeviceSyncService {
                 ? shellyCloudGateway.listDevices(listing) : gateway.listDevices();
 
         for (Device device : devicesToSync) {
-            Long zoneId = null;
-            Long locationId = null;
+            // For vendors without Shelly-style room metadata (entry stays null below), fall
+            // back to whatever locationId/zoneId the gateway already put on the Device itself
+            // instead of forcing null — e.g. GoeCloudGateway sets locationId from static config.
+            Long zoneId = device.zoneId();
+            Long locationId = device.locationId();
             ShellyDeviceListEntryDto entry = metadata.get(device.vendorDeviceId());
             if (entry != null && entry.roomId() != null) {
                 String externalRoomId = String.valueOf(entry.roomId());
