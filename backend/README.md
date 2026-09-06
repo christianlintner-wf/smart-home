@@ -34,6 +34,35 @@ This backend serves plain HTTP and HTTP Basic Auth credentials are only
 base64-encoded, not encrypted, so a TLS-terminating reverse proxy is required
 for any deployment reachable outside a fully trusted LAN.
 
+## go-e wallbox configuration (Vault)
+
+Unlike Shelly (one account-wide Cloud API key), each go-e wallbox has its
+own API token and is addressed by its serial number — there is no
+"list all my chargers" endpoint. The full charger list (serial, token,
+name, location) is stored as flat, indexed keys in the same
+`secret/smarthome` Vault KV path used for `shelly.cloud.auth-key`, and
+binds directly to `goe.cloud.chargers` (a `List` of charger entries) via
+Spring's ordinary relaxed/indexed-list property binding:
+
+```
+goe.cloud.chargers[0].serial      = 123456
+goe.cloud.chargers[0].token       = <go-e API token for this wallbox>
+goe.cloud.chargers[0].name        = Wallbox Pachergasse
+goe.cloud.chargers[0].location-id = 1
+goe.cloud.chargers[1].serial      = 654321
+goe.cloud.chargers[1].token       = <go-e API token for this wallbox>
+goe.cloud.chargers[1].name        = Wallbox Bad Kleinkirchheim
+goe.cloud.chargers[1].location-id = 2
+```
+
+The go-e API token is displayed in the go-e app under Internet / Advanced
+Settings on the wallbox itself. `location-id` must reference an existing
+row in the `location` table (see `GET /api/v1/locations`). If no go-e
+wallbox exists for a given deployment (0 or 1 wallbox per location, per
+the design spec), omit that index's `goe.cloud.chargers[n].*` keys
+entirely — the sync simply reports zero go-e devices for that slot, it
+does not fail.
+
 ## Deployment (follow-up, out of scope for this issue)
 
 This app is intended to run as a `smarthome` container alongside a `smarthomedb`
