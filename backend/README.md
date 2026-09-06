@@ -57,11 +57,22 @@ goe.cloud.chargers[1].location-id = 2
 
 The go-e API token is displayed in the go-e app under Internet / Advanced
 Settings on the wallbox itself. `location-id` must reference an existing
-row in the `location` table (see `GET /api/v1/locations`). If no go-e
-wallbox exists for a given deployment (0 or 1 wallbox per location, per
-the design spec), omit that index's `goe.cloud.chargers[n].*` keys
-entirely — the sync simply reports zero go-e devices for that slot, it
-does not fail.
+row in the `location` table (see `GET /api/v1/locations`). Indices must
+be contiguous starting at `[0]` — Spring's property binder stops at the
+first missing index and fails application startup
+(`UnboundConfigurationPropertiesException`) if a later index is
+configured without an earlier one. If a deployment has only one go-e
+wallbox (0 or 1 wallbox per location, per the design spec), configure it
+as `goe.cloud.chargers[0].*` regardless of which location it belongs to
+— don't reserve an index per location. If no go-e wallbox exists at all
+for a deployment, omit `goe.cloud.chargers` entirely; the sync then
+reports zero go-e devices, which does not fail.
+
+**Known limitation:** an unreachable go-e charger (offline, bad token) is
+skipped for that sync cycle rather than marked offline, so a wallbox's
+`is_online` flag can remain stale (`true`) after it actually goes
+offline, until it successfully responds again. Treat `is_online` for a
+go-e device as "last known reachable", not a live status.
 
 ## Deployment (follow-up, out of scope for this issue)
 

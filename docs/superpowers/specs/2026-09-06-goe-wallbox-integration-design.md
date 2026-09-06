@@ -137,9 +137,15 @@ goe.cloud.chargers[1].name        = Wallbox Bad Kleinkirchheim
 goe.cloud.chargers[1].location-id = 2
 ```
 
-Ist kein go-e-Charger vorhanden (Standort ohne Wallbox), entfallen die
-entsprechenden `goe.cloud.chargers[n].*`-Keys einfach – `chargers` bleibt
-dann für diesen Index leer, siehe "Fehlerbehandlung" unten.
+Die Indizes müssen lückenlos ab `[0]` beginnen – Springs Property-Binder
+bricht beim ersten fehlenden Index ab und wirft beim Start eine
+`UnboundConfigurationPropertiesException`, wenn ein höherer Index
+konfiguriert ist, ohne dass ein niedrigerer existiert. Bei nur einer
+Wallbox (0 oder 1 pro Standort) wird sie unabhängig vom Standort als
+`goe.cloud.chargers[0].*` konfiguriert – es wird kein Index pro Standort
+reserviert. Existiert gar keine go-e-Wallbox in einem Deployment, entfällt
+`goe.cloud.chargers` komplett; der Sync meldet dann 0 go-e-Geräte, das ist
+kein Fehler.
 
 `location-id` referenziert eine bestehende `location`-Zeile; wird beim
 Start nicht validiert (analog zu anderen IDs im System) – ein falscher
