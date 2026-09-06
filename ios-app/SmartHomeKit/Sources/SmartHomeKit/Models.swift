@@ -5,7 +5,7 @@ public enum DeviceVendor: String, Codable, CaseIterable, Hashable, Sendable {
     case goe = "GOE"
 }
 
-public struct Device: Codable, Identifiable, Equatable, Sendable {
+public struct Device: Codable, Identifiable, Equatable, Hashable, Sendable {
     public var id: String { vendorDeviceId }
     public let vendorDeviceId: String
     public let vendor: DeviceVendor
