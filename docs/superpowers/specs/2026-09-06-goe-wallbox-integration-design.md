@@ -114,22 +114,33 @@ Metadaten-Abruf immer ein `entry` vorhanden ist.
 
 ## Konfiguration
 
-```yaml
-goe:
-  cloud:
-    chargers:
-      - serial: "123456"
-        token: ${GOE_PACHERGASSE_TOKEN:}
-        name: "Wallbox Pachergasse"
-        location-id: 1
-      - serial: "654321"
-        token: ${GOE_BADKLEINKIRCHHEIM_TOKEN:}
-        name: "Wallbox Bad Kleinkirchheim"
-        location-id: 2
+Wie der Shelly `auth-key` kommt die gesamte go-e-Charger-Liste über Vault
+(`spring.cloud.vault` / `secret/smarthome`), nicht im Klartext im Repo –
+auch `serial`, `name` und `location-id` sind zwar nicht geheim, liegen aber
+der Einfachheit halber neben `token` in derselben KV-Struktur statt über
+zwei Property-Quellen (application.yml + Vault) verteilt zu werden. Spring
+Cloud Vault unterstützt flache, indizierte Property-Keys aus einem
+KV-Dokument genauso wie aus application.yml oder Umgebungsvariablen; die
+Bindung an `GoeChargerProperties.chargers` (eine `List<Charger>`) läuft
+über denselben Relaxed-Binding-Mechanismus, den Spring auch für
+`shelly.cloud.auth-key` nutzt. In `secret/smarthome` liegen dafür flache
+Keys mit Listen-Index:
+
+```
+goe.cloud.chargers[0].serial      = 123456
+goe.cloud.chargers[0].token       = <go-e API-Token der Wallbox Pachergasse>
+goe.cloud.chargers[0].name        = Wallbox Pachergasse
+goe.cloud.chargers[0].location-id = 1
+goe.cloud.chargers[1].serial      = 654321
+goe.cloud.chargers[1].token       = <go-e API-Token der Wallbox Bad Kleinkirchheim>
+goe.cloud.chargers[1].name        = Wallbox Bad Kleinkirchheim
+goe.cloud.chargers[1].location-id = 2
 ```
 
-Tokens werden wie der Shelly `auth-key` über Vault bereitgestellt
-(`spring.cloud.vault` / `secret/smarthome`), nicht im Klartext im Repo.
+Ist kein go-e-Charger vorhanden (Standort ohne Wallbox), entfallen die
+entsprechenden `goe.cloud.chargers[n].*`-Keys einfach – `chargers` bleibt
+dann für diesen Index leer, siehe "Fehlerbehandlung" unten.
+
 `location-id` referenziert eine bestehende `location`-Zeile; wird beim
 Start nicht validiert (analog zu anderen IDs im System) – ein falscher
 Wert führt beim Sync zu einem Foreign-Key-Fehler, der sichtbar wird.
