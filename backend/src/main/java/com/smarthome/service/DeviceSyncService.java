@@ -64,8 +64,11 @@ public class DeviceSyncService {
                 ? shellyCloudGateway.listDevices(listing) : gateway.listDevices();
 
         for (Device device : devicesToSync) {
-            Long zoneId = null;
-            Long locationId = null;
+            // For vendors without Shelly-style room metadata (entry stays null below), fall
+            // back to whatever locationId/zoneId the gateway already put on the Device itself
+            // instead of forcing null — e.g. GoeCloudGateway sets locationId from static config.
+            Long zoneId = device.zoneId();
+            Long locationId = device.locationId();
             ShellyDeviceListEntryDto entry = metadata.get(device.vendorDeviceId());
             if (entry != null && entry.roomId() != null) {
                 String externalRoomId = String.valueOf(entry.roomId());

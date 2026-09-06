@@ -3,10 +3,13 @@ package com.smarthome.service;
 import com.smarthome.AbstractIntegrationTest;
 import com.smarthome.domain.Device;
 import com.smarthome.domain.DeviceVendor;
+import com.smarthome.gateway.goe.GoeCloudGateway;
 import com.smarthome.gateway.shelly.ShellyCloudGateway;
 import com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto;
 import com.smarthome.persistence.DeviceRepository;
+import com.smarthome.persistence.LocationRepository;
 import com.smarthome.persistence.ZoneRepository;
+import com.smarthome.persistence.entity.LocationEntity;
 import com.smarthome.web.dto.SyncReport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,8 +28,10 @@ class DeviceSyncServiceTest extends AbstractIntegrationTest {
     @Autowired DeviceSyncService deviceSyncService;
     @Autowired DeviceRepository deviceRepository;
     @Autowired ZoneRepository zoneRepository;
+    @Autowired LocationRepository locationRepository;
 
     @MockBean ShellyCloudGateway shellyCloudGateway;
+    @MockBean GoeCloudGateway goeCloudGateway;
 
     @Test
     void syncCreatesNewDeviceAndUnassignedZoneFromShellyRoom() {
@@ -116,5 +121,34 @@ class DeviceSyncServiceTest extends AbstractIntegrationTest {
         deviceSyncService.sync(DeviceVendor.SHELLY);
 
         assertThat(zoneRepository.findByExternalRoomId("4242").get().getName()).isEqualTo("Wohnzimmer");
+    }
+
+    @Test
+    void syncCreatesGoeDeviceWithConfiguredLocationId() {
+        LocationEntity location = locationRepository.save(new LocationEntity("Pachergasse"));
+        when(goeCloudGateway.vendor()).thenReturn(DeviceVendor.GOE);
+        when(goeCloudGateway.listDevices()).thenReturn(List.of(
+                new Device("goe-sync-1", DeviceVendor.GOE, "Wallbox Pachergasse", location.getId(), null, "wallbox", true, Instant.now())));
+
+        SyncReport report = deviceSyncService.sync(DeviceVendor.GOE);
+
+        assertThat(report.devicesCreated()).isEqualTo(1);
+        assertThat(deviceRepository.findById("goe-sync-1").get().getLocationId()).isEqualTo(location.getId());
+        assertThat(deviceRepository.findById("goe-sync-1").get().getZoneId()).isNull();
+    }
+
+    @Test
+    void syncKeepsGoeLocationIdOnUpdate() {
+        LocationEntity location = locationRepository.save(new LocationEntity("Bad Kleinkirchheim"));
+        when(goeCloudGateway.vendor()).thenReturn(DeviceVendor.GOE);
+        when(goeCloudGateway.listDevices()).thenReturn(List.of(
+                new Device("goe-sync-2", DeviceVendor.GOE, "Wallbox BKK", location.getId(), null, "wallbox", true, Instant.now())));
+        deviceSyncService.sync(DeviceVendor.GOE);
+
+        SyncReport secondReport = deviceSyncService.sync(DeviceVendor.GOE);
+
+        assertThat(secondReport.devicesCreated()).isZero();
+        assertThat(secondReport.devicesUpdated()).isEqualTo(1);
+        assertThat(deviceRepository.findById("goe-sync-2").get().getLocationId()).isEqualTo(location.getId());
     }
 }
