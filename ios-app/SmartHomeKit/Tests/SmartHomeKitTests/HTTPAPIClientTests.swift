@@ -44,6 +44,22 @@ final class HTTPAPIClientTests: XCTestCase {
         XCTAssertEqual(capturedRequest.value?.url?.path, "/api/v1/devices")
     }
 
+    func testDevicesDecodesFractionalSecondTimestamp() async throws {
+        let json = """
+        [{"vendorDeviceId":"abc123","vendor":"SHELLY","name":"Steckdose","locationId":1,"zoneId":2,"deviceType":"outlet","isOnline":true,"lastSyncedAt":"2026-09-06T14:32:00.123456Z"}]
+        """.data(using: .utf8)!
+
+        MockURLProtocol.requestHandler = { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, json)
+        }
+
+        let client = makeClient(session: makeSession())
+        let devices = try await client.devices(locationId: nil, zoneId: nil, vendor: nil)
+
+        XCTAssertNotNil(devices[0].lastSyncedAt)
+    }
+
     func testDevicesAddsFilterQueryItems() async throws {
         let capturedRequest = CapturedRequest()
         MockURLProtocol.requestHandler = { request in

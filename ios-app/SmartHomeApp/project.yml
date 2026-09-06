@@ -15,6 +15,17 @@ targets:
       - SmartHomeApp
     dependencies:
       - package: SmartHomeKit
+    settings:
+      base:
+        # Both platform targets must share one bundle id (rather than
+        # XcodeGen's default per-platform "SmartHomeApp-iOS"/"-macOS" suffix)
+        # so they get the same default keychain access group — required for
+        # the iCloud Keychain credential sync between iPhone/iPad/Mac
+        # (Finding 3). DEVELOPMENT_TEAM is intentionally left unset: this
+        # session has no real Apple Developer Team ID, and a fabricated one
+        # would silently produce an unsigned/unverifiable build.
+        PRODUCT_BUNDLE_IDENTIFIER: com.smarthome.SmartHomeApp
+        CODE_SIGN_ENTITLEMENTS: SmartHomeApp/SmartHomeApp.entitlements
     info:
       path: Generated-Info.plist
       properties:

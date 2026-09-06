@@ -5,10 +5,12 @@ public final class KeychainCredentialStore: CredentialStore, @unchecked Sendable
     private let service: String
     private let account = "default"
     private let synchronizable: Bool
+    private let accessGroup: String?
 
-    public init(service: String = "com.smarthome.app", synchronizable: Bool = false) {
+    public init(service: String = "com.smarthome.app", synchronizable: Bool = false, accessGroup: String? = nil) {
         self.service = service
         self.synchronizable = synchronizable
+        self.accessGroup = accessGroup
     }
 
     public func load() -> Credentials? {
@@ -42,10 +44,24 @@ public final class KeychainCredentialStore: CredentialStore, @unchecked Sendable
         // turns it on (Task 12); this package's tests use the default `false`
         // because a plain `swift test` binary isn't signed for iCloud Keychain
         // sync and would fail with errSecMissingEntitlement otherwise.
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: service,
-         kSecAttrAccount as String: account,
-         kSecAttrSynchronizable as String: synchronizable]
+        //
+        // kSecAttrAccessGroup, when provided, must match a
+        // `keychain-access-groups` entry in the app's entitlements (fully
+        // qualified as "$(AppIdentifierPrefix)<group>" at build time). It's
+        // what makes the *same* keychain item visible to the iOS and macOS
+        // builds despite them being separate apps — without it, each app's
+        // default access group differs and sync cannot bridge them. Tests use
+        // the default `nil` for the same signing reasons as above.
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecAttrSynchronizable as String: synchronizable,
+        ]
+        if let accessGroup {
+            query[kSecAttrAccessGroup as String] = accessGroup
+        }
+        return query
     }
 }
 

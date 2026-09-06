@@ -34,6 +34,9 @@ public final class ConnectionSetupViewModel {
         } catch APIError.unauthorized {
             errorMessage = "Benutzername oder Passwort ist falsch."
             return false
+        } catch is KeychainError {
+            errorMessage = "Zugangsdaten konnten nicht gespeichert werden."
+            return false
         } catch {
             errorMessage = "Server nicht erreichbar."
             return false

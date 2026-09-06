@@ -4,12 +4,18 @@ import SmartHomeKit
 struct SettingsView: View {
     let apiClient: APIClient
     let credentialStore: CredentialStore
+    var onUnauthorized: () -> Void
     @State private var viewModel: SettingsViewModel
 
-    init(apiClient: APIClient, credentialStore: CredentialStore) {
+    init(apiClient: APIClient, credentialStore: CredentialStore, onUnauthorized: @escaping () -> Void = {}) {
         self.apiClient = apiClient
         self.credentialStore = credentialStore
+        self.onUnauthorized = onUnauthorized
         _viewModel = State(initialValue: SettingsViewModel(apiClient: apiClient, credentialStore: credentialStore))
+    }
+
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
     }
 
     var body: some View {
@@ -37,8 +43,14 @@ struct SettingsView: View {
                     }
                 }
             }
+            Section("Über") {
+                LabeledContent("App-Version", value: appVersion)
+            }
         }
         .navigationTitle("Einstellungen")
         .task { await viewModel.refresh() }
+        .onChange(of: viewModel.didReceiveUnauthorized) { _, didReceiveUnauthorized in
+            if didReceiveUnauthorized { onUnauthorized() }
+        }
     }
 }

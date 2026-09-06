@@ -1,6 +1,12 @@
 import XCTest
 @testable import SmartHomeKit
 
+private final class FailingCredentialStore: CredentialStore, @unchecked Sendable {
+    func load() -> Credentials? { nil }
+    func save(_ credentials: Credentials) throws { throw KeychainError.unhandled(status: -1) }
+    func clear() {}
+}
+
 @MainActor
 final class ConnectionSetupViewModelTests: XCTestCase {
     func testVerifyAndSaveSavesCredentialsOnSuccess() async {
@@ -33,6 +39,21 @@ final class ConnectionSetupViewModelTests: XCTestCase {
         XCTAssertFalse(result)
         XCTAssertEqual(viewModel.errorMessage, "Benutzername oder Passwort ist falsch.")
         XCTAssertNil(store.load())
+    }
+
+    func testVerifyAndSaveSetsDistinctErrorMessageWhenKeychainSaveFails() async {
+        let fake = FakeAPIClient()
+        fake.locationsHandler = { [] }
+        let store = FailingCredentialStore()
+        let viewModel = ConnectionSetupViewModel(apiClientFactory: { _ in fake }, credentialStore: store)
+        viewModel.serverURLText = "https://smarthome.example.com"
+        viewModel.username = "api"
+        viewModel.password = "secret"
+
+        let result = await viewModel.verifyAndSave()
+
+        XCTAssertFalse(result)
+        XCTAssertEqual(viewModel.errorMessage, "Zugangsdaten konnten nicht gespeichert werden.")
     }
 
     func testVerifyAndSaveRejectsEmptyFields() async {

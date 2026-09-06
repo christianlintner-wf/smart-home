@@ -8,6 +8,38 @@ public enum APIError: Error, Equatable, Sendable {
     case transport
 }
 
+extension JSONDecoder.DateDecodingStrategy {
+    /// The backend emits `Instant.now()` timestamps, which usually carry
+    /// fractional seconds (e.g. "2026-09-06T14:32:00.123Z") but occasionally
+    /// don't. Plain `.iso8601` rejects the fractional-second form on the
+    /// iOS 17 / macOS 14 deployment targets, so this tries the
+    /// fractional-second formatter first and falls back to the whole-second
+    /// one.
+    public static var smartHomeISO8601: JSONDecoder.DateDecodingStrategy {
+        .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            let dateString = try container.decode(String.self)
+
+            let fractional = ISO8601DateFormatter()
+            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = fractional.date(from: dateString) {
+                return date
+            }
+
+            let wholeSecond = ISO8601DateFormatter()
+            wholeSecond.formatOptions = [.withInternetDateTime]
+            if let date = wholeSecond.date(from: dateString) {
+                return date
+            }
+
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Expected ISO8601 date string, got \(dateString)"
+            )
+        }
+    }
+}
+
 public protocol APIClient: Sendable {
     func devices(locationId: Int?, zoneId: Int?, vendor: DeviceVendor?) async throws -> [Device]
     func locations() async throws -> [Location]
@@ -27,7 +59,7 @@ public final class HTTPAPIClient: APIClient, @unchecked Sendable {
         self.credentials = credentials
         self.session = session
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = .smartHomeISO8601
         self.decoder = decoder
     }
 

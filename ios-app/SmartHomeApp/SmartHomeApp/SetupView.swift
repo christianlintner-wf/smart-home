@@ -7,13 +7,15 @@ struct SetupView: View {
 
     @State private var viewModel: ConnectionSetupViewModel
 
-    init(credentialStore: CredentialStore, onVerified: @escaping (Credentials) -> Void) {
+    init(credentialStore: CredentialStore, initialErrorMessage: String? = nil, onVerified: @escaping (Credentials) -> Void) {
         self.credentialStore = credentialStore
         self.onVerified = onVerified
-        _viewModel = State(initialValue: ConnectionSetupViewModel(
+        let viewModel = ConnectionSetupViewModel(
             apiClientFactory: { credentials in HTTPAPIClient(baseURL: credentials.serverURL, credentials: credentials) },
             credentialStore: credentialStore
-        ))
+        )
+        viewModel.errorMessage = initialErrorMessage
+        _viewModel = State(initialValue: viewModel)
     }
 
     var body: some View {

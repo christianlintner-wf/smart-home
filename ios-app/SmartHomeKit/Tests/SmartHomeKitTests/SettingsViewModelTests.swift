@@ -31,4 +31,16 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.errorMessage, "WLAN-Netzwerke konnten nicht geladen werden.")
         XCTAssertNil(viewModel.lastUpdated)
     }
+
+    func testRefreshSetsDidReceiveUnauthorizedOnUnauthorizedError() async {
+        let fake = FakeAPIClient()
+        fake.locationsHandler = { throw APIError.unauthorized }
+        let store = InMemoryCredentialStore()
+
+        let viewModel = SettingsViewModel(apiClient: fake, credentialStore: store)
+        await viewModel.refresh()
+
+        XCTAssertTrue(viewModel.didReceiveUnauthorized)
+        XCTAssertNil(viewModel.errorMessage)
+    }
 }

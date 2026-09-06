@@ -19,6 +19,7 @@ public final class SettingsViewModel {
     public private(set) var lastUpdated: Date?
     public private(set) var isLoading = false
     public var errorMessage: String?
+    public var didReceiveUnauthorized = false
 
     private let apiClient: APIClient
     private let credentialStore: CredentialStore
@@ -44,6 +45,8 @@ public final class SettingsViewModel {
             }
             wifiNetworksByLocation = result
             lastUpdated = Date()
+        } catch APIError.unauthorized {
+            didReceiveUnauthorized = true
         } catch {
             errorMessage = "WLAN-Netzwerke konnten nicht geladen werden."
         }

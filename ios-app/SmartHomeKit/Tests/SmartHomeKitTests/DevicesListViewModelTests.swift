@@ -28,6 +28,17 @@ final class DevicesListViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.errorMessage, "Geräte konnten nicht geladen werden.")
     }
 
+    func testLoadSetsDidReceiveUnauthorizedOnUnauthorizedError() async {
+        let fake = FakeAPIClient()
+        fake.devicesHandler = { _, _, _ in throw APIError.unauthorized }
+
+        let viewModel = DevicesListViewModel(apiClient: fake)
+        await viewModel.load()
+
+        XCTAssertTrue(viewModel.didReceiveUnauthorized)
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
     func testFilteredDevicesFiltersByVendor() async {
         let goeDevice = Device(vendorDeviceId: "goe1", vendor: .goe, name: "Wallbox", locationId: 1, zoneId: nil, deviceType: "wallbox", isOnline: true, lastSyncedAt: nil)
         let fake = FakeAPIClient()

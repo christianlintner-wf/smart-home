@@ -4,13 +4,13 @@ import XCTest
 final class ModelDecodingTests: XCTestCase {
     private let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = .smartHomeISO8601
         return decoder
     }()
 
     func testDecodesDeviceFromBackendJSON() throws {
         let json = """
-        {"vendorDeviceId":"abc123","vendor":"SHELLY","name":"Steckdose Wohnzimmer","locationId":1,"zoneId":2,"deviceType":"outlet","isOnline":true,"lastSyncedAt":"2026-09-06T14:32:00Z"}
+        {"vendorDeviceId":"abc123","vendor":"SHELLY","name":"Steckdose Wohnzimmer","locationId":1,"zoneId":2,"deviceType":"outlet","isOnline":true,"lastSyncedAt":"2026-09-06T14:32:00.123456Z"}
         """.data(using: .utf8)!
 
         let device = try decoder.decode(Device.self, from: json)
@@ -22,6 +22,17 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(device.zoneId, 2)
         XCTAssertEqual(device.deviceType, "outlet")
         XCTAssertTrue(device.isOnline)
+        XCTAssertNotNil(device.lastSyncedAt)
+    }
+
+    func testDecodesDeviceWithWholeSecondTimestamp() throws {
+        let json = """
+        {"vendorDeviceId":"abc123","vendor":"SHELLY","name":"Steckdose Wohnzimmer","locationId":1,"zoneId":2,"deviceType":"outlet","isOnline":true,"lastSyncedAt":"2026-09-06T14:32:00Z"}
+        """.data(using: .utf8)!
+
+        let device = try decoder.decode(Device.self, from: json)
+
+        XCTAssertNotNil(device.lastSyncedAt)
     }
 
     func testDecodesGoeDeviceWithoutZone() throws {
