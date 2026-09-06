@@ -12,8 +12,10 @@ Cloud API. Ziel dieses Issues ist es, go-e-Wallboxen (EV-Ladestationen) als
 weiteren Gerätehersteller nach demselben Muster anzubinden, sodass sie neben
 den Shelly-Geräten im Geräte-Inventar erscheinen.
 
-Es existiert genau eine go-e-Wallbox pro Standort (Pachergasse und Bad
-Kleinkirchheim) – kein Fleet-Szenario mit vielen Ladestationen pro Ort.
+Pro Standort (Pachergasse und Bad Kleinkirchheim) existiert 0 oder 1
+go-e-Wallbox – kein Fleet-Szenario mit mehreren Ladestationen pro Ort. Die
+Konfigurationsliste kann also leer sein, einen oder maximal zwei Einträge
+enthalten.
 
 **Scope dieses Issues:** Read-only Status-Sync (Name, Online-Status,
 Standort-Zuordnung) über die go-e Cloud API. Lade-Steuerung (Start/Stop,
@@ -160,5 +162,5 @@ Wert führt beim Sync zu einem Foreign-Key-Fehler, der sichtbar wird.
   bildet nur generische Metadaten ab (Name, Standort, Online-Status,
   Gerätetyp). Telemetrie erfordert eine eigene Entscheidung: neue Spalten
   vs. eigene Status-Tabelle, plus API/UI zur Anzeige.
-- Automatische Standort-Zuordnung/-Erkennung – bei einer Wallbox pro
-  Standort reicht die statische Konfiguration.
+- Automatische Standort-Zuordnung/-Erkennung – bei maximal einer Wallbox
+  pro Standort reicht die statische Konfiguration.
