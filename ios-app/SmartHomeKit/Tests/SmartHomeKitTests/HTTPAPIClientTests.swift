@@ -90,4 +90,102 @@ final class HTTPAPIClientTests: XCTestCase {
             XCTAssertEqual(status, 500)
         }
     }
+
+    func testMalformedResponseBodyThrowsDecodingError() async throws {
+        MockURLProtocol.requestHandler = { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            let malformed = "{ not valid json ".data(using: .utf8)!
+            return (response, malformed)
+        }
+
+        let client = makeClient(session: makeSession())
+        do {
+            _ = try await client.locations()
+            XCTFail("expected APIError.decoding")
+        } catch APIError.decoding {
+            // expected
+        }
+    }
+
+    func testTransportFailureThrowsTransportError() async throws {
+        struct SomeTransportError: Error {}
+        MockURLProtocol.requestHandler = { _ in
+            throw SomeTransportError()
+        }
+
+        let client = makeClient(session: makeSession())
+        do {
+            _ = try await client.locations()
+            XCTFail("expected APIError.transport")
+        } catch APIError.transport {
+            // expected
+        }
+    }
+
+    func testZonesRequestsCorrectPathAndDecodesResponse() async throws {
+        let json = """
+        [{"id":10,"locationId":5,"externalRoomId":"room-1","name":"Kitchen"}]
+        """.data(using: .utf8)!
+
+        let capturedRequest = CapturedRequest()
+        MockURLProtocol.requestHandler = { request in
+            capturedRequest.value = request
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, json)
+        }
+
+        let client = makeClient(session: makeSession())
+        let zones = try await client.zones(locationId: 5)
+
+        XCTAssertEqual(capturedRequest.value?.url?.path, "/api/v1/locations/5/zones")
+        XCTAssertEqual(zones.count, 1)
+        XCTAssertEqual(zones[0].id, 10)
+        XCTAssertEqual(zones[0].locationId, 5)
+        XCTAssertEqual(zones[0].name, "Kitchen")
+    }
+
+    func testDeviceWifiRequestsCorrectPathAndDecodesResponse() async throws {
+        let json = """
+        [{"vendorDeviceId":"abc123","slot":"PRIMARY","wifiNetworkId":7,"enabled":true,"syncStatus":"IN_SYNC","lastSyncedAt":"2026-09-06T14:32:00Z"}]
+        """.data(using: .utf8)!
+
+        let capturedRequest = CapturedRequest()
+        MockURLProtocol.requestHandler = { request in
+            capturedRequest.value = request
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, json)
+        }
+
+        let client = makeClient(session: makeSession())
+        let assignments = try await client.deviceWifi(vendorDeviceId: "abc123")
+
+        XCTAssertEqual(capturedRequest.value?.url?.path, "/api/v1/devices/abc123/wifi")
+        XCTAssertEqual(assignments.count, 1)
+        XCTAssertEqual(assignments[0].vendorDeviceId, "abc123")
+        XCTAssertEqual(assignments[0].slot, .primary)
+        XCTAssertEqual(assignments[0].wifiNetworkId, 7)
+        XCTAssertEqual(assignments[0].syncStatus, .inSync)
+    }
+
+    func testWifiNetworksRequestsCorrectPathAndDecodesResponse() async throws {
+        let json = """
+        [{"id":3,"locationId":5,"ssid":"HomeNet","password":"secret","isDefault":true}]
+        """.data(using: .utf8)!
+
+        let capturedRequest = CapturedRequest()
+        MockURLProtocol.requestHandler = { request in
+            capturedRequest.value = request
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, json)
+        }
+
+        let client = makeClient(session: makeSession())
+        let networks = try await client.wifiNetworks(locationId: 5)
+
+        XCTAssertEqual(capturedRequest.value?.url?.path, "/api/v1/locations/5/wifi-networks")
+        XCTAssertEqual(networks.count, 1)
+        XCTAssertEqual(networks[0].id, 3)
+        XCTAssertEqual(networks[0].ssid, "HomeNet")
+        XCTAssertEqual(networks[0].isDefault, true)
+    }
 }
