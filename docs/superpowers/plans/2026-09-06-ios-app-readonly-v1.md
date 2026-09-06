@@ -1528,6 +1528,7 @@ git commit -m "Generate SmartHomeApp Xcode project (iOS + macOS) via XcodeGen"
 - Create: `ios-app/SmartHomeApp/SmartHomeApp/DeviceDetailView.swift`
 - Create: `ios-app/SmartHomeApp/SmartHomeApp/SettingsView.swift`
 - Modify: `ios-app/SmartHomeApp/SmartHomeApp/SmartHomeAppApp.swift`
+- Modify: `ios-app/SmartHomeKit/Sources/SmartHomeKit/Models.swift` (add `Hashable` to `Device`'s conformance list — see Step 4)
 
 **Interfaces:**
 - Consumes: every public type from `SmartHomeKit` (Tasks 1–10): `Credentials`, `CredentialStore`, `KeychainCredentialStore`, `HTTPAPIClient`, `APIClient`, `ConnectionSetupViewModel`, `DevicesListViewModel`, `RoomsViewModel`, `DeviceDetailViewModel`, `SettingsViewModel`, `Device`.
