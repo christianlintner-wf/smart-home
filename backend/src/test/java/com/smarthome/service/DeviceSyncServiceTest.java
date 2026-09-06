@@ -22,6 +22,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
 
 class DeviceSyncServiceTest extends AbstractIntegrationTest {
 
@@ -150,5 +151,24 @@ class DeviceSyncServiceTest extends AbstractIntegrationTest {
         assertThat(secondReport.devicesCreated()).isZero();
         assertThat(secondReport.devicesUpdated()).isEqualTo(1);
         assertThat(deviceRepository.findById("goe-sync-2").get().getLocationId()).isEqualTo(location.getId());
+    }
+
+    @Test
+    void syncAllSkipsFailingGatewayAndStillSyncsOthers() {
+        when(shellyCloudGateway.vendor()).thenReturn(DeviceVendor.SHELLY);
+        when(shellyCloudGateway.fetchListing()).thenReturn(new ShellyCloudGateway.ShellyListing(
+                Map.of("shelly-sync-6", new ShellyDeviceListEntryDto("shelly-sync-6", "Plug 1", null, true)),
+                Map.of()));
+        when(shellyCloudGateway.listDevices(any())).thenReturn(List.of(
+                new Device("shelly-sync-6", DeviceVendor.SHELLY, "Plug 1", null, null, "PLUS_1PM", true, Instant.now())));
+
+        when(goeCloudGateway.vendor()).thenReturn(DeviceVendor.GOE);
+        doThrow(new RuntimeException("go-e location-id misconfigured")).when(goeCloudGateway).listDevices();
+
+        List<SyncReport> reports = deviceSyncService.syncAll();
+
+        assertThat(reports).hasSize(1);
+        assertThat(reports.get(0).vendor()).isEqualTo(DeviceVendor.SHELLY);
+        assertThat(deviceRepository.findById("shelly-sync-6")).isPresent();
     }
 }
