@@ -3,6 +3,7 @@ package com.smarthome.gateway.shelly;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarthome.gateway.shelly.dto.ShellyAllStatusResponse;
+import com.smarthome.gateway.shelly.dto.ShellyDeviceListResponse;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -50,26 +51,19 @@ public class ShellyApiClient {
                 .body(Object.class);
     }
 
-    public Map<String, com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto> getDeviceList() {
-        com.smarthome.gateway.shelly.dto.ShellyDeviceListResponse response = restClient.post()
+    /**
+     * Fetches devices and rooms in a single call: both are returned in one envelope by
+     * the Shelly Cloud device-list endpoint, and this is the only method that calls it.
+     */
+    public ShellyDeviceListResponse.Data getDeviceListing() {
+        ShellyDeviceListResponse response = restClient.post()
                 .uri(properties.getDeviceListsPath())
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(authKeyBody())
                 .retrieve()
-                .body(com.smarthome.gateway.shelly.dto.ShellyDeviceListResponse.class);
+                .body(ShellyDeviceListResponse.class);
 
-        return response.data().devices();
-    }
-
-    public Map<String, com.smarthome.gateway.shelly.dto.ShellyRoomDto> getDeviceRooms() {
-        com.smarthome.gateway.shelly.dto.ShellyRoomListResponse response = restClient.post()
-                .uri(properties.getDeviceListsPath())
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(authKeyBody())
-                .retrieve()
-                .body(com.smarthome.gateway.shelly.dto.ShellyRoomListResponse.class);
-
-        return response.data().rooms();
+        return response.data();
     }
 
     private MultiValueMap<String, String> authKeyBody() {

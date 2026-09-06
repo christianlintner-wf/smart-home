@@ -19,7 +19,6 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -45,10 +44,9 @@ class DeviceSyncServiceWifiTest extends AbstractIntegrationTest {
                 "shelly-wifi-sync-1", "PRIMARY", expectedNetwork.getId(), true, "PENDING", null));
 
         when(shellyCloudGateway.vendor()).thenReturn(DeviceVendor.SHELLY);
-        when(shellyCloudGateway.listDevices()).thenReturn(List.of(
+        when(shellyCloudGateway.fetchListing()).thenReturn(ShellyCloudGateway.ShellyListing.empty());
+        when(shellyCloudGateway.listDevices(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(
                 new Device("shelly-wifi-sync-1", DeviceVendor.SHELLY, "Plug 1", null, null, "PLUS_1PM", true, Instant.now())));
-        when(shellyCloudGateway.currentDeviceMetadata()).thenReturn(Map.of());
-        when(shellyCloudGateway.currentRoomNames()).thenReturn(Map.of());
         when(shellyCloudGateway.getWifiConfig("shelly-wifi-sync-1")).thenReturn(new WifiConfig(
                 new WifiStationConfig(true, "SomeOtherNetwork", null), null));
 

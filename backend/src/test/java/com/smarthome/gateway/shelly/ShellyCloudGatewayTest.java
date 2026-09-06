@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarthome.domain.Device;
 import com.smarthome.domain.DeviceVendor;
 import com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto;
+import com.smarthome.gateway.shelly.dto.ShellyDeviceListResponse;
+import com.smarthome.gateway.shelly.dto.ShellyRoomDto;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -23,6 +25,11 @@ class ShellyCloudGatewayTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    private static ShellyDeviceListResponse.Data listing(Map<String, ShellyDeviceListEntryDto> devices,
+                                                           Map<String, ShellyRoomDto> rooms) {
+        return new ShellyDeviceListResponse.Data(devices, rooms);
     }
 
     private static final String WIFI_SWITCH = """
@@ -68,8 +75,8 @@ class ShellyCloudGatewayTest {
     void listDevicesMapsWifiSwitchWithNameFromMetadata() {
         ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
         Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of("7c87ce7383b4", json(WIFI_SWITCH)));
-        Mockito.when(apiClient.getDeviceList()).thenReturn(Map.of(
-                "7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)));
+        Mockito.when(apiClient.getDeviceListing()).thenReturn(listing(Map.of(
+                "7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)), Map.of()));
 
         ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
 
@@ -104,8 +111,8 @@ class ShellyCloudGatewayTest {
                 """;
         ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
         Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of("7c87ce7383b4", json(wifiSwitchWithDivergentBodyId)));
-        Mockito.when(apiClient.getDeviceList()).thenReturn(Map.of(
-                "7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)));
+        Mockito.when(apiClient.getDeviceListing()).thenReturn(listing(Map.of(
+                "7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)), Map.of()));
 
         ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
 
@@ -130,7 +137,7 @@ class ShellyCloudGatewayTest {
                 """;
         ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
         Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of("7c87ce7383b4", json(wifiSwitchWithoutBodyId)));
-        Mockito.when(apiClient.getDeviceList()).thenReturn(Map.of());
+        Mockito.when(apiClient.getDeviceListing()).thenReturn(listing(Map.of(), Map.of()));
 
         ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
 
@@ -149,7 +156,7 @@ class ShellyCloudGatewayTest {
                 "xb6motion1", json(BLU_MOTION),
                 "1705085590760", json(VIRTUAL_GROUP)
         ));
-        Mockito.when(apiClient.getDeviceList()).thenReturn(Map.of());
+        Mockito.when(apiClient.getDeviceListing()).thenReturn(listing(Map.of(), Map.of()));
 
         ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
 
@@ -163,7 +170,7 @@ class ShellyCloudGatewayTest {
     void listDevicesLeavesNameNullWhenMetadataEndpointFails() {
         ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
         Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of("7c87ce7383b4", json(WIFI_SWITCH)));
-        Mockito.when(apiClient.getDeviceList()).thenThrow(new RuntimeException("404 not found"));
+        Mockito.when(apiClient.getDeviceListing()).thenThrow(new RuntimeException("404 not found"));
 
         ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
 
@@ -171,16 +178,6 @@ class ShellyCloudGatewayTest {
 
         assertThat(devices).hasSize(1);
         assertThat(devices.get(0).name()).isNull();
-    }
-
-    @Test
-    void currentDeviceMetadataReturnsEmptyMapWhenEndpointFails() {
-        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
-        Mockito.when(apiClient.getDeviceList()).thenThrow(new RuntimeException("boom"));
-
-        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
-
-        assertThat(gateway.currentDeviceMetadata()).isEmpty();
     }
 
     @Test
@@ -202,8 +199,8 @@ class ShellyCloudGatewayTest {
                 "7c87ce7383b4", json(WIFI_SWITCH),
                 "deadbeef0000", json(malformedWifiEntry)
         ));
-        Mockito.when(apiClient.getDeviceList()).thenReturn(Map.of(
-                "7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)));
+        Mockito.when(apiClient.getDeviceListing()).thenReturn(listing(Map.of(
+                "7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)), Map.of()));
 
         ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
 
@@ -214,12 +211,48 @@ class ShellyCloudGatewayTest {
     }
 
     @Test
-    void currentRoomNamesReturnsEmptyMapWhenEndpointFails() {
+    void fetchListingReturnsDevicesAndRoomNamesFromOneApiCall() {
         ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
-        Mockito.when(apiClient.getDeviceRooms()).thenThrow(new RuntimeException("boom"));
+        Mockito.when(apiClient.getDeviceListing()).thenReturn(listing(
+                Map.of("7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)),
+                Map.of("42", new ShellyRoomDto(42L, "Wohnzimmer"))));
 
         ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
 
-        assertThat(gateway.currentRoomNames()).isEmpty();
+        ShellyCloudGateway.ShellyListing result = gateway.fetchListing();
+
+        assertThat(result.devices()).containsKey("7c87ce7383b4");
+        assertThat(result.roomNames()).containsEntry(42L, "Wohnzimmer");
+        Mockito.verify(apiClient, Mockito.times(1)).getDeviceListing();
+    }
+
+    @Test
+    void fetchListingReturnsEmptyListingWhenEndpointFails() {
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        Mockito.when(apiClient.getDeviceListing()).thenThrow(new RuntimeException("boom"));
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
+
+        ShellyCloudGateway.ShellyListing result = gateway.fetchListing();
+
+        assertThat(result.devices()).isEmpty();
+        assertThat(result.roomNames()).isEmpty();
+    }
+
+    @Test
+    void listDevicesWithProvidedListingDoesNotCallApiClientAgain() {
+        ShellyApiClient apiClient = Mockito.mock(ShellyApiClient.class);
+        Mockito.when(apiClient.getAllStatus()).thenReturn(Map.of("7c87ce7383b4", json(WIFI_SWITCH)));
+        ShellyCloudGateway.ShellyListing providedListing = new ShellyCloudGateway.ShellyListing(
+                Map.of("7c87ce7383b4", new ShellyDeviceListEntryDto("7c87ce7383b4", "Plug 1", 42L, true)),
+                Map.of());
+
+        ShellyCloudGateway gateway = new ShellyCloudGateway(apiClient, MAPPER);
+
+        List<Device> devices = gateway.listDevices(providedListing);
+
+        assertThat(devices).hasSize(1);
+        assertThat(devices.get(0).name()).isEqualTo("Plug 1");
+        Mockito.verify(apiClient, Mockito.never()).getDeviceListing();
     }
 }
