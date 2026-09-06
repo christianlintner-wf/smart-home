@@ -52,7 +52,7 @@ public class ShellyApiClient {
 
     public Map<String, com.smarthome.gateway.shelly.dto.ShellyDeviceListEntryDto> getDeviceList() {
         com.smarthome.gateway.shelly.dto.ShellyDeviceListResponse response = restClient.post()
-                .uri(properties.getDeviceListPath())
+                .uri(properties.getDeviceListsPath())
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(authKeyBody())
                 .retrieve()

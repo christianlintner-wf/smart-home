@@ -88,7 +88,7 @@ class ShellyApiClientTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         RestClient restClient = builder.build();
 
-        server.expect(requestTo("https://shelly-api.example.com/v2/devices/get"))
+        server.expect(requestTo("https://shelly-api.example.com/interface/device/get_all_lists"))
                 .andExpect(method(org.springframework.http.HttpMethod.POST))
                 .andRespond(withSuccess("""
                     {

@@ -28,7 +28,6 @@ shelly:
     server-uri: ${SHELLY_SERVER_URI:}
     devices-status-path: /device/all_status
     rpc-path: /device/rpc
-    device-list-path: /v2/devices/get
     device-lists-path: /interface/device/get_all_lists
 
 smarthome:

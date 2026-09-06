@@ -14,7 +14,6 @@ public class ShellyCloudProperties {
     private String authKey;
     private String devicesStatusPath = "/device/all_status";
     private String rpcPath = "/device/rpc";
-    private String deviceListPath = "/v2/devices/get";
     private String deviceListsPath = "/interface/device/get_all_lists";
 
     public String getServerUri() { return serverUri; }
@@ -25,8 +24,6 @@ public class ShellyCloudProperties {
     public void setDevicesStatusPath(String devicesStatusPath) { this.devicesStatusPath = devicesStatusPath; }
     public String getRpcPath() { return rpcPath; }
     public void setRpcPath(String rpcPath) { this.rpcPath = rpcPath; }
-    public String getDeviceListPath() { return deviceListPath; }
-    public void setDeviceListPath(String deviceListPath) { this.deviceListPath = deviceListPath; }
     public String getDeviceListsPath() { return deviceListsPath; }
     public void setDeviceListsPath(String deviceListsPath) { this.deviceListsPath = deviceListsPath; }
 }

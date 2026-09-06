@@ -26,11 +26,11 @@ import org.springframework.web.client.RestClientResponseException;
  * this test only exercises the confirmed auth format for it, not a method-name guess,
  * to avoid burning the account's rate limit on repeated runs.
  *
- * Also probes {@code v2/devices/get} and {@code interface/device/get_all_lists} (issue #4):
- * these paths and their response envelope were inferred from control.shelly.cloud's own
- * network calls and localStorage cache, NOT from a captured raw HTTP response — the web app
- * authenticates via browser session, not the form-encoded auth_key this backend uses, so
- * whether auth_key works against these endpoints at all is exactly what this probe checks.
+ * Also probes {@code interface/device/get_all_lists} (issue #4): confirmed against a real
+ * account to return {@code data.devices} (id/name/room_id/cloud_online, used for device
+ * metadata) and {@code data.rooms} (room id -> name) in one envelope. {@code v2/devices/get}
+ * was tried first but returns a bare JSON array with no name/room fields at all, so it is
+ * not used for metadata.
  */
 @Tag("live")
 @SpringBootTest(
@@ -118,28 +118,7 @@ class ShellyLiveApiVerificationTest {
     }
 
     @Test
-    void deviceListEndpointAuthAndShape() {
-        RestClient restClient = RestClient.create(properties.getServerUri());
-        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
-        body.add("auth_key", properties.getAuthKey());
-
-        try {
-            String raw = restClient.post()
-                    .uri(properties.getDeviceListPath())
-                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .body(body)
-                    .retrieve()
-                    .body(String.class);
-            System.out.println("[live] " + properties.getDeviceListPath() + " HTTP 200, body head: "
-                    + raw.substring(0, Math.min(500, raw.length())));
-        } catch (RestClientResponseException ex) {
-            System.out.println("[live] " + properties.getDeviceListPath() + " HTTP " + ex.getStatusCode()
-                    + " body: " + ex.getResponseBodyAsString());
-        }
-    }
-
-    @Test
-    void deviceRoomsEndpointAuthAndShape() {
+    void deviceListsEndpointAuthAndShape() {
         RestClient restClient = RestClient.create(properties.getServerUri());
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
         body.add("auth_key", properties.getAuthKey());
