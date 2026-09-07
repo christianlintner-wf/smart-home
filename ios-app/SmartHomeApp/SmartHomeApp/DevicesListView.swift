@@ -33,7 +33,7 @@ struct DevicesListView: View {
             if let selection {
                 SelectableDeviceList(sections: sections, selection: selection)
             } else {
-                PushDeviceList(sections: sections, apiClient: apiClient)
+                PushDeviceList(sections: sections, apiClient: apiClient, onUnauthorized: onUnauthorized)
             }
         }
         .navigationTitle("Geräte")
@@ -109,6 +109,7 @@ private struct SelectableDeviceList: View {
 private struct PushDeviceList: View {
     let sections: [DeviceSection]
     let apiClient: APIClient
+    let onUnauthorized: () -> Void
 
     var body: some View {
         List {
@@ -123,7 +124,7 @@ private struct PushDeviceList: View {
             }
         }
         .navigationDestination(for: Device.self) { device in
-            DeviceDetailView(device: device, apiClient: apiClient)
+            DeviceDetailView(device: device, apiClient: apiClient, onUnauthorized: onUnauthorized)
         }
     }
 }

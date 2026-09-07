@@ -79,7 +79,8 @@ private struct SplitRootView: View {
                     .foregroundStyle(.secondary)
             default:
                 if let selectedDevice {
-                    DeviceDetailView(device: selectedDevice, apiClient: apiClient)
+                    DeviceDetailView(device: selectedDevice, apiClient: apiClient, onUnauthorized: onUnauthorized)
+                        .id(selectedDevice)
                 } else {
                     Text("Gerät auswählen")
                         .foregroundStyle(.secondary)

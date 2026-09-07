@@ -43,8 +43,14 @@ public final class RoomsViewModel {
                 let zones = try await apiClient.zones(locationId: location.id)
                 result.append(LocationWithZones(location: location, zones: zones))
                 for zone in zones {
-                    if let devices = try? await apiClient.devices(locationId: nil, zoneId: zone.id, vendor: nil) {
+                    do {
+                        let devices = try await apiClient.devices(locationId: nil, zoneId: zone.id, vendor: nil)
                         counts[zone.id] = devices.count
+                    } catch APIError.unauthorized {
+                        throw APIError.unauthorized
+                    } catch {
+                        // best-effort: a single zone's count fetch failing
+                        // shouldn't block the rest of the screen
                     }
                 }
             }

@@ -14,6 +14,7 @@ public final class DeviceDetailViewModel {
     public private(set) var zoneName: String?
     public private(set) var locationName: String?
     public private(set) var wifiNetworksById: [Int: WifiNetwork] = [:]
+    public var didReceiveUnauthorized = false
 
     private let apiClient: APIClient
 
@@ -27,19 +28,42 @@ public final class DeviceDetailViewModel {
         defer { isLoading = false }
         // Spec "Fehler-/Leerzustände": ein Gerät ohne WLAN-Zuordnung blendet den
         // Abschnitt aus, statt einen Fehler zu zeigen — daher wird ein Fehlschlag
-        // hier bewusst verschluckt statt weitergereicht.
-        wifiAssignments = (try? await apiClient.deviceWifi(vendorDeviceId: device.vendorDeviceId)) ?? []
+        // hier bewusst verschluckt statt weitergereicht, außer bei 401 (dort soll
+        // wie auf den anderen Screens die Re-Login-Flow ausgelöst werden).
+        do {
+            wifiAssignments = try await apiClient.deviceWifi(vendorDeviceId: device.vendorDeviceId)
+        } catch APIError.unauthorized {
+            didReceiveUnauthorized = true
+            return
+        } catch {
+            wifiAssignments = []
+        }
 
         guard let locationId = device.locationId else { return }
 
-        if let locations = try? await apiClient.locations() {
+        do {
+            let locations = try await apiClient.locations()
             locationName = locations.first(where: { $0.id == locationId })?.name
+        } catch APIError.unauthorized {
+            didReceiveUnauthorized = true
+            return
+        } catch {}
+
+        if let zoneId = device.zoneId {
+            do {
+                let zones = try await apiClient.zones(locationId: locationId)
+                zoneName = zones.first(where: { $0.id == zoneId })?.name
+            } catch APIError.unauthorized {
+                didReceiveUnauthorized = true
+                return
+            } catch {}
         }
-        if let zoneId = device.zoneId, let zones = try? await apiClient.zones(locationId: locationId) {
-            zoneName = zones.first(where: { $0.id == zoneId })?.name
-        }
-        if let networks = try? await apiClient.wifiNetworks(locationId: locationId) {
+
+        do {
+            let networks = try await apiClient.wifiNetworks(locationId: locationId)
             wifiNetworksById = Dictionary(uniqueKeysWithValues: networks.map { ($0.id, $0) })
-        }
+        } catch APIError.unauthorized {
+            didReceiveUnauthorized = true
+        } catch {}
     }
 }

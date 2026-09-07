@@ -26,6 +26,12 @@ targets:
         # would silently produce an unsigned/unverifiable build.
         PRODUCT_BUNDLE_IDENTIFIER: com.smarthome.SmartHomeApp
         CODE_SIGN_ENTITLEMENTS: SmartHomeApp/SmartHomeApp.entitlements
+        # macOS code signing needs a provisioning profile to resolve the
+        # keychain-access-groups entitlement's $(AppIdentifierPrefix), which
+        # requires DEVELOPMENT_TEAM — unset here (see above). Disable signing
+        # for the macOS build so it keeps working without a real team; the
+        # iOS Simulator target doesn't need entitlement-backed signing at all.
+        CODE_SIGNING_ALLOWED[sdk=macosx*]: NO
     info:
       path: Generated-Info.plist
       properties:

@@ -3,10 +3,12 @@ import SmartHomeKit
 
 struct DeviceDetailView: View {
     let device: Device
+    var onUnauthorized: () -> Void = {}
     @State private var viewModel: DeviceDetailViewModel
 
-    init(device: Device, apiClient: APIClient) {
+    init(device: Device, apiClient: APIClient, onUnauthorized: @escaping () -> Void = {}) {
         self.device = device
+        self.onUnauthorized = onUnauthorized
         _viewModel = State(initialValue: DeviceDetailViewModel(device: device, apiClient: apiClient))
     }
 
@@ -30,6 +32,9 @@ struct DeviceDetailView: View {
         }
         .navigationTitle(device.name)
         .task { await viewModel.load() }
+        .onChange(of: viewModel.didReceiveUnauthorized) { _, didReceiveUnauthorized in
+            if didReceiveUnauthorized { onUnauthorized() }
+        }
     }
 
     private func wifiValue(for assignment: DeviceWifiAssignment) -> String {
