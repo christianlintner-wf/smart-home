@@ -10,9 +10,13 @@ struct SetupView: View {
     init(credentialStore: CredentialStore, initialErrorMessage: String? = nil, onVerified: @escaping (Credentials) -> Void) {
         self.credentialStore = credentialStore
         self.onVerified = onVerified
+        let info = Bundle.main.infoDictionary
         let viewModel = ConnectionSetupViewModel(
             apiClientFactory: { credentials in HTTPAPIClient(baseURL: credentials.serverURL, credentials: credentials) },
-            credentialStore: credentialStore
+            credentialStore: credentialStore,
+            defaultServerURLText: info?["SmartHomeDefaultServerURL"] as? String ?? "",
+            defaultUsername: info?["SmartHomeDefaultUsername"] as? String ?? "",
+            defaultPassword: info?["SmartHomeDefaultPassword"] as? String ?? ""
         )
         viewModel.errorMessage = initialErrorMessage
         _viewModel = State(initialValue: viewModel)

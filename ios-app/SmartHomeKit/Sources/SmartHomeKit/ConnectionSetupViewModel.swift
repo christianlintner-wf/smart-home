@@ -13,9 +13,18 @@ public final class ConnectionSetupViewModel {
     private let apiClientFactory: @Sendable (Credentials) -> APIClient
     private let credentialStore: CredentialStore
 
-    public init(apiClientFactory: @escaping @Sendable (Credentials) -> APIClient, credentialStore: CredentialStore) {
+    public init(
+        apiClientFactory: @escaping @Sendable (Credentials) -> APIClient,
+        credentialStore: CredentialStore,
+        defaultServerURLText: String = "",
+        defaultUsername: String = "",
+        defaultPassword: String = ""
+    ) {
         self.apiClientFactory = apiClientFactory
         self.credentialStore = credentialStore
+        self.serverURLText = defaultServerURLText
+        self.username = defaultUsername
+        self.password = defaultPassword
     }
 
     public func verifyAndSave() async -> Bool {

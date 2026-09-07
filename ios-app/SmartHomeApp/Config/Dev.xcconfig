@@ -1,0 +1,7 @@
+// Default connection values baked into Debug builds so the app comes up
+// pre-filled for a local backend (`./gradlew bootDevRun` /
+// docker run ... on localhost:8080, see backend/README.md's `dev` profile).
+// Never used for Release — see Prod.xcconfig.
+SMART_HOME_DEFAULT_SERVER_URL = http:/$()/localhost:8080
+SMART_HOME_DEFAULT_USERNAME = devuser
+SMART_HOME_DEFAULT_PASSWORD = devpassword

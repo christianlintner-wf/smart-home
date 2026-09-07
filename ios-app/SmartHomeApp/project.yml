@@ -1,6 +1,9 @@
 name: SmartHomeApp
 options:
   bundleIdPrefix: com.smarthome
+configFiles:
+  Debug: Config/Dev.xcconfig
+  Release: Config/Prod.xcconfig
 packages:
   SmartHomeKit:
     path: ../SmartHomeKit
@@ -37,3 +40,10 @@ targets:
       properties:
         UILaunchScreen: {}
         CFBundleDisplayName: Smart Home
+        # Build-config-specific connection defaults (Config/Dev.xcconfig for
+        # Debug, Config/Prod.xcconfig for Release) so SetupView can pre-fill
+        # itself instead of every dev/tester having to type a local server
+        # by hand. Read via Bundle.main in SmartHomeAppApp.swift.
+        SmartHomeDefaultServerURL: $(SMART_HOME_DEFAULT_SERVER_URL)
+        SmartHomeDefaultUsername: $(SMART_HOME_DEFAULT_USERNAME)
+        SmartHomeDefaultPassword: $(SMART_HOME_DEFAULT_PASSWORD)

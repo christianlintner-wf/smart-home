@@ -1,0 +1,16 @@
+// Default connection values baked into Release builds so the app comes up
+// pre-filled with the production backend and user. The password is
+// intentionally left blank here (never commit a prod password to source) —
+// it still has to be typed once in SetupView; the OS then remembers it via
+// Keychain/iCloud Keychain sync (SmartHomeAppApp.swift).
+//
+// TODO: SMART_HOME_API_USER is a placeholder for the real `api.username`
+// Vault secret (backend/README.md) and SMART_HOME_DEFAULT_SERVER_URL is a
+// best guess following the appartement-morgensonne.cloud subdomain
+// convention (booking./nocodb./vault./guest.) — the smarthome deployment
+// itself is still out of scope per backend/README.md. Replace both once the
+// container is actually wired up in the wordpress-appartment-morgensonne
+// compose stack.
+SMART_HOME_DEFAULT_SERVER_URL = https:/$()/smarthome.appartement-morgensonne.cloud
+SMART_HOME_DEFAULT_USERNAME = SMART_HOME_API_USER
+SMART_HOME_DEFAULT_PASSWORD =
